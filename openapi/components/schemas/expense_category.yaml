@@ -1,0 +1,34 @@
+    ExpenseCategory:
+      properties:
+        id:
+          description: 'The expense hashed id'
+          type: string
+          example: Opnel5aKBz
+          readOnly: true
+        name:
+          description: 'The expense category name'
+          type: string
+          example: Accounting
+        user_id:
+          description: 'The user hashed id'
+          type: string
+          example: XS987sD
+        is_deleted:
+          description: 'Flag determining whether the expense category has been deleted'
+          type: boolean
+          example: true
+        updated_at:
+          description: 'The updated at timestamp'
+          type: integer
+          example: 2
+        created_at:
+          description: 'The created at timestamp'
+          type: integer
+          example: 2
+        archived_at:
+          description: 'When the expense category was archived, as a Unix timestamp in seconds; 0 when it is not archived'
+          type: integer
+        color:
+          description: 'The colour of the category as a hex code'
+          type: string
+      type: object

@@ -1,0 +1,59 @@
+name: Standalone verification
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+      - name: Verify standalone sources and paths
+        run: |
+          git lfs fsck
+          if git grep -IlE '^(version https://git-lfs.github.com/spec/v1)$'; then
+            echo "Unresolved Git LFS pointers"
+            exit 1
+          fi
+          if git grep -IlE '/(tmp|workspace)/'; then
+            echo "Tracked files contain absolute temporary or workspace paths"
+            exit 1
+          fi
+          test -z "$(git ls-files -- .gitmodules ':(glob)**/.gitmodules')"
+          if git ls-files -s | grep '^160000 '; then
+            echo "Nested gitlinks"
+            exit 1
+          fi
+          php -r '
+            $lock = file_get_contents("composer.lock");
+            foreach (["invoiceninja/einvoice", "turbo124/snappdf"] as $upstream) {
+                if (str_contains($lock, "github.com/".$upstream)) {
+                    exit(1);
+                }
+            }
+            $packages = array_column(json_decode($lock, true, 512, JSON_THROW_ON_ERROR)["packages"], null, "name");
+            foreach (["invoiceninja/einvoice" => "einvoice", "beganovich/snappdf" => "snappdf"] as $name => $folder) {
+                $path = "./packages/".$folder;
+                $package = $packages[$name] ?? [];
+                if (!is_file($path."/composer.json") || isset($package["source"])
+                    || ($package["dist"]["type"] ?? null) !== "path" || $package["dist"]["url"] !== $path) {
+                    exit(1);
+                }
+            }
+          '
+      - run: composer validate --no-check-publish
+      - run: docker compose -f docker-compose.local.yml config --quiet
+        env:
+          INVOISE_RJ_DB_PASSWORD: local-ci-placeholder

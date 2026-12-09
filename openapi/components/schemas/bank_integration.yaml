@@ -1,0 +1,72 @@
+    BankIntegration:
+      properties:
+        id:
+          description: 'The bank integration hashed id'
+          type: string
+          example: AS3df3A
+          readOnly: true
+        bank_account_id:
+          description: 'The bank account id'
+          type: integer
+          example: 1233434
+        bank_account_name:
+          description: 'The name of the account'
+          type: string
+          example: 'My Checking Acc'
+        bank_account_number:
+          description: 'The account number'
+          type: string
+          example: '111 234 2332'
+        bank_account_status:
+          description: 'The status of the bank account'
+          type: string
+          example: ACTIVE
+        bank_account_type:
+          description: 'The type of account'
+          type: string
+          example: CREDITCARD
+        balance:
+          description: 'The current bank balance if available'
+          type: number
+          example: 1000000
+        currency:
+          description: 'iso_3166_3 code'
+          type: string
+          example: USD
+        archived_at:
+          description: 'When the bank integration was archived, as a Unix timestamp in seconds; 0 when it is not archived'
+          type: integer
+        auto_sync:
+          description: 'Stored only: the daily sync imports transactions for every bank integration regardless of this flag'
+          type: boolean
+        created_at:
+          description: 'When the bank integration was created, as a Unix timestamp in seconds'
+          type: integer
+        disabled_upstream:
+          description: 'Whether the bank connection was disabled by the provider and needs to be reconnected'
+          type: boolean
+        from_date:
+          description: 'The date transactions are imported from (YYYY-MM-DD), an empty string when not set'
+          type: string
+        integration_type:
+          description: 'The integration provider, YODLEE or NORDIGEN'
+          type: string
+        is_deleted:
+          description: 'Whether the bank integration has been deleted'
+          type: boolean
+        nickname:
+          description: 'The account owner name reported by the bank for Nordigen integrations, an empty string when not set'
+          type: string
+        nordigen_institution_id:
+          description: 'The Nordigen (GoCardless) id of the bank, an empty string for other integration types'
+          type: string
+        provider_id:
+          description: 'The Yodlee provider account id the integration was created from, 0 when not set'
+          type: integer
+        provider_name:
+          description: 'The name of the bank as reported by the bank data provider, an empty string when not set'
+          type: string
+        updated_at:
+          description: 'When the bank integration was last changed, as a Unix timestamp in seconds'
+          type: integer
+      type: object

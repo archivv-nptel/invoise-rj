@@ -1,0 +1,17 @@
+{
+  "name": "invoise-rj-mcp-test-client",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node e2e.mjs",
+    "test:coverage": "node --test coverage.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.26.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/archivv-nptel/invoise-rj.git",
+    "directory": "tools/mcp"
+  }
+}

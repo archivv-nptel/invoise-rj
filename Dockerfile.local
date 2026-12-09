@@ -1,0 +1,54 @@
+FROM composer:2.11.3@sha256:faffbcaa22e8687143d4d26d474105f78a9ab13cd2835e3292b52d2768d75e50 AS composer-bin
+
+FROM php:8.4.22-fpm-trixie AS php-base
+
+RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends chromium fonts-liberation fonts-dejavu-core \
+        libfreetype6-dev libgmp-dev libicu-dev libjpeg62-turbo-dev libpng-dev libwebp-dev libzip-dev unzip \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
+    && docker-php-ext-install -j4 bcmath gd gmp intl opcache pcntl pdo_mysql zip \
+    && curl -fsSL https://codeload.github.com/phpredis/phpredis/tar.gz/refs/tags/6.2.0 -o phpredis.tar.gz \
+    && echo "470333b27cbf9485d36b610b81300c06491a6575f22c6801a9cefc55285ed123  phpredis.tar.gz" | sha256sum -c - \
+    && docker-php-source extract \
+    && mkdir -p /usr/src/php/ext/redis \
+    && tar -xzf phpredis.tar.gz --strip-components=1 -C /usr/src/php/ext/redis \
+    && docker-php-ext-install -j4 redis \
+    && rm -rf phpredis.tar.gz /usr/src/php/ext/redis \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+FROM php-base AS development
+COPY --from=composer-bin /usr/bin/composer /usr/local/bin/composer
+
+FROM development AS php-dependencies
+ENV COMPOSER_ALLOW_SUPERUSER=1
+COPY packages/ ./packages/
+COPY . .
+RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+
+FROM node:24.22.3-bookworm-slim AS frontend
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY . .
+COPY --from=php-dependencies /app/vendor/livewire/livewire/dist/ ./vendor/livewire/livewire/dist/
+RUN npm run build
+
+FROM php-base AS app
+ENV SNAPPDF_CHROMIUM_PATH=/usr/bin/chromium
+COPY --from=php-dependencies /app/ ./
+COPY --from=frontend /app/public/build/ ./public/build/
+COPY docker/start-app.sh /usr/local/bin/invoise-rj-start
+RUN chmod 755 /usr/local/bin/invoise-rj-start \
+    && chmod -R a+rX /app \
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && ln -s storage/.env .env
+ENTRYPOINT ["invoise-rj-start"]
+CMD ["php-fpm"]
+
+FROM nginx:1.28-alpine AS nginx
+COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY --from=frontend /app/public/ /app/public/
+RUN chmod -R a+rX /app/public

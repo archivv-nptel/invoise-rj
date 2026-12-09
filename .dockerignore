@@ -1,0 +1,12 @@
+**/.git
+**/node_modules
+/vendor
+**/.env*
+!/.env.example
+/storage/logs/*
+!/storage/logs/.gitignore
+/bootstrap/cache/*.php
+**/*.sqlite
+**/*.sqlite3
+/public/hot
+/public/storage

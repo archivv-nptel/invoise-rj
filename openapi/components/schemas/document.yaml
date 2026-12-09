@@ -1,0 +1,90 @@
+    Document:
+      properties:
+        id:
+          description: 'The document hashed id'
+          type: string
+          example: AS3df3A
+          readOnly: true
+        user_id:
+          description: 'The user hashed id'
+          type: string
+          example: ''
+        assigned_user_id:
+          description: 'The assigned user hashed id'
+          type: string
+          example: ''
+        project_id:
+          description: 'The project associated with this document'
+          type: string
+          example: ''
+        vendor_id:
+          description: 'The vendor associated with this documents'
+          type: string
+          example: ''
+        name:
+          description: 'The document name'
+          type: string
+          example: Beauty
+        url:
+          description: 'The document url'
+          type: string
+          example: Beauty
+        preview:
+          description: 'The document preview url'
+          type: string
+          example: Beauty
+        type:
+          description: 'The document type'
+          type: string
+          example: Beauty
+        disk:
+          description: 'The document disk'
+          type: string
+          example: Beauty
+        hash:
+          description: 'The document hashed'
+          type: string
+          example: Beauty
+        is_deleted:
+          description: 'Flag to determine if the document is deleted'
+          type: boolean
+          example: true
+        is_default:
+          description: 'Flag to determine if the document is a default doc'
+          type: boolean
+          example: true
+        created_at:
+          description: Timestamp
+          type: integer
+          example: 134341234234
+        updated_at:
+          description: Timestamp
+          type: integer
+          example: 134341234234
+        archived_at:
+          description: 'When the document was archived, as a Unix timestamp in seconds; 0 when it is not archived'
+          type: integer
+        height:
+          description: 'The image height in pixels, 0 for other files'
+          type: integer
+        is_public:
+          description: 'Whether the document is shared with the client in the client portal and on the PDF. Defaults to the documents_public_by_default setting'
+          type: boolean
+        link:
+          description: 'The URL to download the document'
+          type: string
+        size:
+          description: 'The file size in bytes'
+          type: integer
+        width:
+          description: 'The image width in pixels, 0 for other files'
+          type: integer
+        documentable_id:
+          description: 'The hashed id of the record the document is attached to'
+          type: string
+          example: AS3df3A
+        documentable_type:
+          description: 'The type of the record the document is attached to, in snake case'
+          type: string
+          example: invoice
+      type: object
