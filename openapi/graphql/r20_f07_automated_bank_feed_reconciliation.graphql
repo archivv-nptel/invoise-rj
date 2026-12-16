@@ -1,0 +1,190 @@
+scalar JSON
+
+enum ReconciliationStatus {
+  RECEIVED
+  SCHEDULED
+  RECONCILING
+  RECONCILED
+  DEGRADED_FALLBACK
+  DEAD_LETTERED
+  FAILED
+}
+
+enum ProgressStage {
+  RECEIVED
+  MATCHING
+  DISPATCHING
+  COMPLETED
+}
+
+type CloudEventEnvelope {
+  specversion: String!
+  type: String!
+  source: String!
+  id: ID!
+  time: String!
+  datacontenttype: String!
+  subject: String!
+  tenantid: String!
+  auditchecksum: String!
+  data: JSON!
+}
+
+type AutomatedBankFeedReconciliation {
+  id: ID!
+  tenantId: String!
+  idempotencyKey: String!
+  bankAccountId: String!
+  currency: String!
+  target: String!
+  correlationId: String!
+  status: ReconciliationStatus!
+  previousStatus: ReconciliationStatus
+  transitionReason: String
+  degraded: Boolean!
+  errorCode: String
+  auditChecksum: String!
+  previousAuditChecksum: String
+  reconciliation: JSON!
+  dispatch: JSON!
+  event: CloudEventEnvelope!
+  createdAt: String!
+  updatedAt: String!
+}
+
+type AutomatedBankFeedReconciliationProgressChunk {
+  stage: ProgressStage!
+  progressPercent: Int!
+  stateId: ID!
+  tenantId: String!
+  status: ReconciliationStatus!
+  auditChecksum: String
+  timestamp: String!
+}
+
+type AutomatedBankFeedReconciliationExecutePayload {
+  statusCode: Int!
+  replayed: Boolean!
+  degraded: Boolean!
+  errorCode: String
+  auditChecksum: String!
+  record: AutomatedBankFeedReconciliation!
+  reconciliation: JSON!
+  event: CloudEventEnvelope!
+  telemetry: JSON!
+}
+
+type AutomatedBankFeedReconciliationSchedulePayload {
+  statusCode: Int!
+  job: JSON!
+  deduplicated: Boolean!
+  queue: JSON!
+}
+
+type AutomatedBankFeedReconciliationDispatchPayload {
+  statusCode: Int!
+  metrics: JSON!
+  lagSeconds: Float!
+  queue: JSON!
+}
+
+type AutomatedBankFeedReconciliationTransitionPayload {
+  statusCode: Int!
+  record: AutomatedBankFeedReconciliation!
+  auditChecksum: String!
+  previousAuditChecksum: String
+  event: CloudEventEnvelope!
+}
+
+type AutomatedBankFeedReconciliationHealth {
+  status: String!
+  service: String!
+  adapter: JSON!
+  queue: JSON!
+  telemetry: JSON!
+  timestamp: String!
+}
+
+input BankTransactionInput {
+  id: ID!
+  amountCents: Int!
+  currency: String!
+  reference: String!
+  bookedAt: String!
+}
+
+input ReconciliationInvoiceInput {
+  id: ID!
+  invoiceNumber: String!
+  amountCents: Int!
+  currency: String!
+  issuedAt: String!
+}
+
+input ExecuteAutomatedBankFeedReconciliationInput {
+  bankAccountId: String!
+  currency: String!
+  transactions: [BankTransactionInput!]!
+  invoices: [ReconciliationInvoiceInput!]!
+  target: String = "einvoice-svc"
+  correlationId: String = ""
+  dateToleranceDays: Int = 5
+}
+
+input ScheduleAutomatedBankFeedReconciliationInput {
+  target: String!
+  bankAccountId: String!
+  scheduledAt: Float
+  payload: JSON
+  correlationId: String = ""
+}
+
+input DispatchAutomatedBankFeedReconciliationInput {
+  now: Float
+  limit: Int = 50
+}
+
+input TransitionAutomatedBankFeedReconciliationInput {
+  targetStatus: ReconciliationStatus!
+  reason: String = ""
+  correlationId: String = ""
+}
+
+type Query {
+  automatedBankFeedReconciliation(
+    tenantId: String!
+    id: ID!
+  ): AutomatedBankFeedReconciliation
+
+  automatedBankFeedReconciliationStream(
+    tenantId: String!
+    id: ID!
+  ): [AutomatedBankFeedReconciliationProgressChunk!]!
+
+  automatedBankFeedReconciliationHealthz: AutomatedBankFeedReconciliationHealth!
+}
+
+type Mutation {
+  executeAutomatedBankFeedReconciliation(
+    tenantId: String!
+    idempotencyKey: String!
+    input: ExecuteAutomatedBankFeedReconciliationInput!
+  ): AutomatedBankFeedReconciliationExecutePayload!
+
+  scheduleAutomatedBankFeedReconciliation(
+    tenantId: String!
+    idempotencyKey: String!
+    input: ScheduleAutomatedBankFeedReconciliationInput!
+  ): AutomatedBankFeedReconciliationSchedulePayload!
+
+  dispatchAutomatedBankFeedReconciliation(
+    tenantId: String!
+    input: DispatchAutomatedBankFeedReconciliationInput
+  ): AutomatedBankFeedReconciliationDispatchPayload!
+
+  transitionAutomatedBankFeedReconciliation(
+    tenantId: String!
+    id: ID!
+    input: TransitionAutomatedBankFeedReconciliationInput!
+  ): AutomatedBankFeedReconciliationTransitionPayload!
+}

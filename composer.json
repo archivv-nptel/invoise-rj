@@ -142,12 +142,16 @@
         "psr-4": {
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
-            "Database\\Seeders\\": "database/seeders/"
+            "Database\\Seeders\\": "database/seeders/",
+            "Core\\Automated\\": "core/automated/src/"
         },
         "files": [
             "app/Helpers/TranslationHelper.php",
             "app/Helpers/Generic.php",
-            "app/Helpers/ClientPortal.php"
+            "app/Helpers/ClientPortal.php",
+            "core/automated/automated_bank_feed_reconciliation_schema.php",
+            "core/automated/automated_bank_feed_reconciliation_adapter.php",
+            "core/automated/automated_bank_feed_reconciliation_service.php"
         ],
         "classmap": []
     },

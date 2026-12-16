@@ -1,0 +1,618 @@
+openapi: 3.0.3
+info:
+  title: R20-F07 Automated Bank Feed Reconciliation API
+  version: 1.0.0
+  description: Tenant-isolated, idempotent automated bank feed reconciliation service with durable scheduling, progress streaming, and CloudEvents 1.0 audit chaining.
+servers:
+  - url: /api/v2/invoise_rj/automated-bank-feed-reconciliation
+    description: Meridian R20-F07 Automated Bank Feed Reconciliation base path
+security:
+  - BearerAuth: []
+    TenantIdHeader: []
+paths:
+  /healthz:
+    get:
+      operationId: healthz
+      summary: Probe reconciliation service and adapter health
+      security: []
+      responses:
+        '200':
+          description: Service health status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthzResponse'
+  /execute:
+    post:
+      operationId: executeReconciliation
+      summary: Execute bank feed reconciliation synchronously with idempotency
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecuteReconciliationRequest'
+      responses:
+        '200':
+          description: Idempotent replay of an existing reconciliation record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecuteReconciliationResponse'
+        '201':
+          description: Reconciliation completed or persisted in degraded fallback mode
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecuteReconciliationResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Unauthorized tenant or missing scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Provider unavailable and offline fallback disabled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /schedule:
+    post:
+      operationId: scheduleReconciliation
+      summary: Enqueue a durable reconciliation job
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleReconciliationRequest'
+      responses:
+        '200':
+          description: Deduplicated existing scheduled job
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleReconciliationResponse'
+        '202':
+          description: Job enqueued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleReconciliationResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /dispatch:
+    post:
+      operationId: dispatchReconciliations
+      summary: Dispatch due jobs from the durable reconciliation queue
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DispatchReconciliationRequest'
+      responses:
+        '200':
+          description: Dispatch execution metrics and queue lag
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DispatchReconciliationResponse'
+  /{id}:
+    get:
+      operationId: getReconciliationById
+      summary: Retrieve a tenant-isolated reconciliation record by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Reconciliation record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconciliationRecord'
+        '403':
+          description: Cross-tenant access denied or insufficient scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Reconciliation record not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /{id}/stream:
+    get:
+      operationId: streamReconciliationProgress
+      summary: Retrieve ordered progress chunks for a reconciliation record
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Ordered reconciliation progress chunks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StreamProgressChunk'
+        '403':
+          description: Cross-tenant access denied or insufficient scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Reconciliation record not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /{id}/transition:
+    post:
+      operationId: transitionReconciliation
+      summary: Transition reconciliation status with chained audit checksum and CloudEvent
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionReconciliationRequest'
+      responses:
+        '200':
+          description: Status transitioned successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransitionReconciliationResponse'
+        '400':
+          description: Invalid transition or payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Cross-tenant access denied or insufficient scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Reconciliation record not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    TenantIdHeader:
+      type: apiKey
+      in: header
+      name: X-Tenant-Id
+  schemas:
+    ReconciliationStatus:
+      type: string
+      enum:
+        - RECEIVED
+        - SCHEDULED
+        - RECONCILING
+        - RECONCILED
+        - DEGRADED_FALLBACK
+        - DEAD_LETTERED
+        - FAILED
+    BankTransaction:
+      type: object
+      required:
+        - id
+        - amount_cents
+        - currency
+        - reference
+        - booked_at
+      properties:
+        id:
+          type: string
+        amount_cents:
+          type: integer
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+        reference:
+          type: string
+        booked_at:
+          type: string
+    ReconciliationInvoice:
+      type: object
+      required:
+        - id
+        - invoice_number
+        - amount_cents
+        - currency
+        - issued_at
+      properties:
+        id:
+          type: string
+        invoice_number:
+          type: string
+        amount_cents:
+          type: integer
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+        issued_at:
+          type: string
+    ExecuteReconciliationRequest:
+      type: object
+      required:
+        - bank_account_id
+        - currency
+        - transactions
+        - invoices
+      properties:
+        bank_account_id:
+          type: string
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+        transactions:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/BankTransaction'
+        invoices:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReconciliationInvoice'
+        target:
+          type: string
+          default: einvoice-svc
+        correlation_id:
+          type: string
+          maxLength: 128
+        date_tolerance_days:
+          type: integer
+          minimum: 0
+          maximum: 365
+          default: 5
+    CloudEventEnvelope:
+      type: object
+      required:
+        - specversion
+        - type
+        - source
+        - id
+        - time
+        - datacontenttype
+        - subject
+        - tenantid
+        - auditchecksum
+        - data
+      properties:
+        specversion:
+          type: string
+          enum: ['1.0']
+        type:
+          type: string
+          enum: ['com.meridian.r20.automated_bank_feed_reconciliation.v1']
+        source:
+          type: string
+          enum: ['/invoise-rj/r20-f07']
+        id:
+          type: string
+        time:
+          type: string
+          format: date-time
+        datacontenttype:
+          type: string
+          enum: ['application/json']
+        subject:
+          type: string
+        tenantid:
+          type: string
+        auditchecksum:
+          type: string
+        data:
+          type: object
+          additionalProperties: true
+    ReconciliationRecord:
+      type: object
+      required:
+        - id
+        - tenant_id
+        - idempotency_key
+        - bank_account_id
+        - currency
+        - status
+        - degraded
+        - audit_checksum
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+        tenant_id:
+          type: string
+        idempotency_key:
+          type: string
+        bank_account_id:
+          type: string
+        currency:
+          type: string
+        target:
+          type: string
+        correlation_id:
+          type: string
+        status:
+          $ref: '#/components/schemas/ReconciliationStatus'
+        previous_status:
+          $ref: '#/components/schemas/ReconciliationStatus'
+        transition_reason:
+          type: string
+        degraded:
+          type: boolean
+        error_code:
+          type: string
+          nullable: true
+        audit_checksum:
+          type: string
+        previous_audit_checksum:
+          type: string
+          nullable: true
+        reconciliation:
+          type: object
+          additionalProperties: true
+        dispatch:
+          type: object
+          additionalProperties: true
+        event:
+          $ref: '#/components/schemas/CloudEventEnvelope'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ExecuteReconciliationResponse:
+      type: object
+      required:
+        - status_code
+        - replayed
+        - degraded
+        - audit_checksum
+        - record
+        - reconciliation
+        - event
+        - telemetry
+      properties:
+        status_code:
+          type: integer
+        replayed:
+          type: boolean
+        degraded:
+          type: boolean
+        error_code:
+          type: string
+          nullable: true
+        audit_checksum:
+          type: string
+        record:
+          $ref: '#/components/schemas/ReconciliationRecord'
+        reconciliation:
+          type: object
+          additionalProperties: true
+        event:
+          $ref: '#/components/schemas/CloudEventEnvelope'
+        telemetry:
+          type: object
+          additionalProperties: true
+    ScheduleReconciliationRequest:
+      type: object
+      required:
+        - target
+        - bank_account_id
+      properties:
+        target:
+          type: string
+        bank_account_id:
+          type: string
+        scheduled_at:
+          type: number
+        payload:
+          type: object
+          additionalProperties: true
+        correlation_id:
+          type: string
+          maxLength: 128
+    ScheduleReconciliationResponse:
+      type: object
+      required:
+        - status_code
+        - job
+        - deduplicated
+        - queue
+      properties:
+        status_code:
+          type: integer
+        job:
+          type: object
+          additionalProperties: true
+        deduplicated:
+          type: boolean
+        queue:
+          type: object
+          additionalProperties: true
+    DispatchReconciliationRequest:
+      type: object
+      properties:
+        now:
+          type: number
+        limit:
+          type: integer
+          minimum: 1
+    DispatchReconciliationResponse:
+      type: object
+      required:
+        - status_code
+        - metrics
+        - lag_seconds
+        - queue
+      properties:
+        status_code:
+          type: integer
+        metrics:
+          type: object
+          additionalProperties: true
+        lag_seconds:
+          type: number
+        queue:
+          type: object
+          additionalProperties: true
+    StreamProgressChunk:
+      type: object
+      required:
+        - stage
+        - progress_percent
+        - state_id
+        - tenant_id
+        - status
+        - timestamp
+      properties:
+        stage:
+          type: string
+          enum:
+            - RECEIVED
+            - MATCHING
+            - DISPATCHING
+            - COMPLETED
+        progress_percent:
+          type: integer
+          enum:
+            - 25
+            - 50
+            - 75
+            - 100
+        state_id:
+          type: string
+        tenant_id:
+          type: string
+        status:
+          $ref: '#/components/schemas/ReconciliationStatus'
+        audit_checksum:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+    TransitionReconciliationRequest:
+      type: object
+      required:
+        - target_status
+      properties:
+        target_status:
+          $ref: '#/components/schemas/ReconciliationStatus'
+        reason:
+          type: string
+        correlation_id:
+          type: string
+          maxLength: 128
+    TransitionReconciliationResponse:
+      type: object
+      required:
+        - status_code
+        - record
+        - audit_checksum
+        - event
+      properties:
+        status_code:
+          type: integer
+        record:
+          $ref: '#/components/schemas/ReconciliationRecord'
+        audit_checksum:
+          type: string
+        previous_audit_checksum:
+          type: string
+          nullable: true
+        event:
+          $ref: '#/components/schemas/CloudEventEnvelope'
+    HealthzResponse:
+      type: object
+      required:
+        - status
+        - service
+        - adapter
+        - queue
+        - telemetry
+        - timestamp
+      properties:
+        status:
+          type: string
+        service:
+          type: string
+        adapter:
+          type: object
+          additionalProperties: true
+        queue:
+          type: object
+          additionalProperties: true
+        telemetry:
+          type: object
+          additionalProperties: true
+        timestamp:
+          type: string
+          format: date-time
+    ErrorResponse:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+        error_code:
+          type: string
+          nullable: true
