@@ -1,0 +1,650 @@
+openapi: 3.0.3
+info:
+  title: R20-F06 Quote-to-R33-Signature-to-Invoice API
+  version: 2.0.0
+  description: >-
+    Federated Quote-to-R33-Signature-to-Invoice execution, read-only federated query,
+    SSE progress streaming, and checksummed state transition contract for invoise-rj.
+servers:
+  - url: /api/v2/invoise_rj/quote-to-r33-signature-to-invoice
+    description: Primary API v2 base path
+security:
+  - bearerAuth: []
+paths:
+  /healthz:
+    get:
+      operationId: getQuoteToR33Healthz
+      summary: Service, sidecar adapter, feature flags, and telemetry health probe
+      security: []
+      responses:
+        '200':
+          description: Health status snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthzResponse'
+  /execute:
+    post:
+      operationId: executeQuoteToR33Workflow
+      summary: Execute Quote-to-R33-Signature-to-Invoice workflow
+      parameters:
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecuteRequest'
+      responses:
+        '200':
+          description: Idempotent replay of an existing state record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecuteResponse'
+        '201':
+          description: Newly created Quote-to-R33-Signature-to-Invoice state record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecuteResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '503':
+          $ref: '#/components/responses/ProviderUnavailableError'
+  /query:
+    post:
+      operationId: queryQuoteToR33Federated
+      summary: Execute read-only federated query with RoaringBitmap filtering and RRF fusion
+      parameters:
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryRequest'
+      responses:
+        '200':
+          description: Federated query results with cursor pagination
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueryResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '503':
+          $ref: '#/components/responses/ProviderUnavailableError'
+  /{id}:
+    get:
+      operationId: getQuoteToR33StateById
+      summary: Retrieve tenant-isolated Quote-to-R33 state record by ID
+      parameters:
+        - $ref: '#/components/parameters/StateIdPath'
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+      responses:
+        '200':
+          description: State record found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteToR33StateRecord'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+  /{id}/stream:
+    get:
+      operationId: streamQuoteToR33Progress
+      summary: Stream ordered async progress stages via Server-Sent Events
+      parameters:
+        - $ref: '#/components/parameters/StateIdPath'
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+      responses:
+        '200':
+          description: Ordered SSE progress chunks
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: Newline-delimited SSE data frames containing ProgressChunk JSON objects
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProgressChunk'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+  /{id}/transition:
+    post:
+      operationId: transitionQuoteToR33State
+      summary: Perform a checksummed state transition and append audit checkpoint
+      parameters:
+        - $ref: '#/components/parameters/StateIdPath'
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+      responses:
+        '200':
+          description: Transition applied and checksummed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransitionResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    StateIdPath:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    TenantIdHeader:
+      name: X-Tenant-Id
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    CorrelationIdHeader:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 128
+  responses:
+    ValidationError:
+      description: Validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ForbiddenError:
+      description: Tenant isolation or scope check failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFoundError:
+      description: State record not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ConflictError:
+      description: Invalid state transition
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ProviderUnavailableError:
+      description: Sidecar einvoice-svc unavailable and offline fallback disabled
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    QuoteToR33Status:
+      type: string
+      enum:
+        - DRAFT_QUOTE
+        - PENDING_R33_SIGNATURE
+        - R33_SIGNED
+        - INVOICE_ISSUED
+        - DEGRADED_FALLBACK
+        - FAILED
+    LineItem:
+      type: object
+      required:
+        - description
+        - quantity
+        - unit_price
+      properties:
+        description:
+          type: string
+          minLength: 1
+          maxLength: 500
+        quantity:
+          oneOf:
+            - type: number
+              exclusiveMinimum: 0
+            - type: string
+              pattern: '^\d+(?:\.\d+)?$'
+        unit_price:
+          oneOf:
+            - type: number
+              minimum: 0
+            - type: string
+              pattern: '^\d+(?:\.\d+)?$'
+        tax_rate:
+          oneOf:
+            - type: number
+              minimum: 0
+              maximum: 100
+            - type: string
+              pattern: '^\d+(?:\.\d+)?$'
+    ExecuteRequest:
+      type: object
+      required:
+        - quote_id
+        - client_id
+        - currency
+        - line_items
+      properties:
+        quote_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        client_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+        line_items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/LineItem'
+        r33_envelope_id:
+          type: string
+          nullable: true
+          maxLength: 128
+        r33_signer_email:
+          type: string
+          format: email
+          nullable: true
+        allowed_doc_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+        query_text:
+          type: string
+          maxLength: 2000
+        filters:
+          type: object
+          additionalProperties: true
+        sources:
+          type: array
+          items:
+            type: string
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 25
+        cursor:
+          type: string
+          nullable: true
+        correlation_id:
+          type: string
+          maxLength: 128
+        memory_ceiling_bytes:
+          type: integer
+          minimum: 1
+          maximum: 536870912
+    QueryRequest:
+      type: object
+      properties:
+        filters:
+          type: object
+          additionalProperties: true
+        sources:
+          type: array
+          items:
+            type: string
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 25
+        cursor:
+          type: string
+          nullable: true
+        r22_allowed_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+        query_text:
+          type: string
+          maxLength: 2000
+        memory_ceiling_bytes:
+          type: integer
+          minimum: 1
+          maximum: 536870912
+        correlation_id:
+          type: string
+          maxLength: 128
+    TransitionRequest:
+      type: object
+      required:
+        - target_status
+      properties:
+        target_status:
+          $ref: '#/components/schemas/QuoteToR33Status'
+        r33_signature_hash:
+          type: string
+          nullable: true
+          maxLength: 256
+        invoice_number:
+          type: string
+          nullable: true
+          maxLength: 128
+        reason:
+          type: string
+          nullable: true
+          maxLength: 500
+        correlation_id:
+          type: string
+          maxLength: 128
+    QuoteToR33StateRecord:
+      type: object
+      required:
+        - id
+        - tenant_id
+        - idempotency_key
+        - quote_id
+        - client_id
+        - currency
+        - subtotal
+        - tax_total
+        - grand_total
+        - status
+        - audit_checksum
+        - payload_json
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+        idempotency_key:
+          type: string
+        quote_id:
+          type: string
+        client_id:
+          type: string
+        currency:
+          type: string
+        subtotal:
+          type: string
+        tax_total:
+          type: string
+        grand_total:
+          type: string
+        status:
+          $ref: '#/components/schemas/QuoteToR33Status'
+        error_code:
+          type: string
+          nullable: true
+        audit_checksum:
+          type: string
+        payload_json:
+          type: object
+          additionalProperties: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    PaginationMeta:
+      type: object
+      required:
+        - limit
+        - has_more
+        - next_cursor
+        - total_items
+      properties:
+        limit:
+          type: integer
+        has_more:
+          type: boolean
+        next_cursor:
+          type: string
+          nullable: true
+        total_items:
+          type: integer
+    CloudEventEnvelope:
+      type: object
+      required:
+        - specversion
+        - type
+        - source
+        - id
+        - time
+        - datacontenttype
+        - tenantid
+        - auditchecksum
+        - data
+      properties:
+        specversion:
+          type: string
+          enum: ['1.0']
+        type:
+          type: string
+          enum: ['com.meridian.r20.quote_to_r33_signature_to_invoice.v1']
+        source:
+          type: string
+          enum: ['/invoise-rj/r20-f06']
+        id:
+          type: string
+          format: uuid
+        time:
+          type: string
+          format: date-time
+        datacontenttype:
+          type: string
+          enum: ['application/json']
+        subject:
+          type: string
+        tenantid:
+          type: string
+        auditchecksum:
+          type: string
+        data:
+          type: object
+          additionalProperties: true
+    ExecuteResponse:
+      type: object
+      required:
+        - status_code
+        - replayed
+        - degraded
+        - record
+        - telemetry
+      properties:
+        status_code:
+          type: integer
+        replayed:
+          type: boolean
+        degraded:
+          type: boolean
+        error_code:
+          type: string
+          nullable: true
+        record:
+          $ref: '#/components/schemas/QuoteToR33StateRecord'
+        query_plan:
+          type: object
+          additionalProperties: true
+        federated_results:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+        event:
+          $ref: '#/components/schemas/CloudEventEnvelope'
+        telemetry:
+          type: object
+          additionalProperties: true
+    QueryResponse:
+      type: object
+      required:
+        - status_code
+        - degraded
+        - query_plan
+        - federated_results
+        - pagination
+        - telemetry
+      properties:
+        status_code:
+          type: integer
+        degraded:
+          type: boolean
+        error_code:
+          type: string
+          nullable: true
+        query_plan:
+          type: object
+          additionalProperties: true
+        federated_results:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+        telemetry:
+          type: object
+          additionalProperties: true
+    TransitionResponse:
+      type: object
+      required:
+        - status_code
+        - record
+        - event
+        - telemetry
+      properties:
+        status_code:
+          type: integer
+        record:
+          $ref: '#/components/schemas/QuoteToR33StateRecord'
+        event:
+          $ref: '#/components/schemas/CloudEventEnvelope'
+        telemetry:
+          type: object
+          additionalProperties: true
+    ProgressChunk:
+      type: object
+      required:
+        - stage
+        - progress
+        - state_id
+        - tenant_id
+        - status
+        - timestamp
+      properties:
+        stage:
+          type: string
+          enum:
+            - PLAN_BUILT
+            - BITMAP_FILTERED
+            - RRF_FUSED
+            - COMPLETED
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+        state_id:
+          type: string
+        tenant_id:
+          type: string
+        status:
+          $ref: '#/components/schemas/QuoteToR33Status'
+        audit_checksum:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+    HealthzResponse:
+      type: object
+      required:
+        - status
+        - service
+        - schema_version
+        - adapter
+        - feature_flags
+        - telemetry
+        - timestamp
+      properties:
+        status:
+          type: string
+          enum: ['ok', 'degraded']
+        service:
+          type: string
+        schema_version:
+          type: string
+        adapter:
+          type: object
+          additionalProperties: true
+        feature_flags:
+          type: object
+          additionalProperties:
+            type: boolean
+        telemetry:
+          type: object
+          additionalProperties: true
+        timestamp:
+          type: string
+          format: date-time
+    ErrorResponse:
+      type: object
+      required:
+        - error_code
+        - message
+      properties:
+        error_code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true

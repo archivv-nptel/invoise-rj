@@ -1,0 +1,205 @@
+"""
+GraphQL SDL for R20-F06: Quote-to-R33-Signature-to-Invoice
+Federated Quote -> R33 Signature -> Invoice queries, cursor pagination, and state mutations.
+"""
+
+scalar JSON
+scalar DateTime
+
+enum QuoteToR33Status {
+  DRAFT_QUOTE
+  PENDING_R33_SIGNATURE
+  R33_SIGNED
+  INVOICE_ISSUED
+  DEGRADED_FALLBACK
+  FAILED
+}
+
+enum ProgressStage {
+  PLAN_BUILT
+  BITMAP_FILTERED
+  RRF_FUSED
+  COMPLETED
+}
+
+input LineItemInput {
+  description: String!
+  quantity: String!
+  unitPrice: String!
+  taxRate: String = "0.00"
+}
+
+input ExecuteQuoteToR33Input {
+  idempotencyKey: String!
+  quoteId: String!
+  clientId: String!
+  currency: String!
+  lineItems: [LineItemInput!]!
+  r33EnvelopeId: String
+  r33SignerEmail: String
+  allowedDocIds: [Int!]
+  queryText: String
+  filters: JSON
+  sources: [String!]
+  limit: Int = 25
+  cursor: String
+  correlationId: String
+  memoryCeilingBytes: Int = 536870912
+}
+
+input FederatedQuoteToR33QueryInput {
+  filters: JSON
+  sources: [String!]
+  limit: Int = 25
+  cursor: String
+  r22AllowedIds: [Int!]
+  queryText: String
+  memoryCeilingBytes: Int = 536870912
+  correlationId: String
+}
+
+input TransitionQuoteToR33Input {
+  id: ID!
+  targetStatus: QuoteToR33Status!
+  r33SignatureHash: String
+  invoiceNumber: String
+  reason: String
+  correlationId: String
+}
+
+type TransitionCheckpoint {
+  sequence: Int!
+  fromStatus: QuoteToR33Status
+  toStatus: QuoteToR33Status!
+  timestamp: DateTime!
+  r33SignatureHash: String
+  invoiceNumber: String
+  reason: String
+  previousChecksum: String!
+}
+
+type QuoteToR33State {
+  id: ID!
+  tenantId: String!
+  idempotencyKey: String!
+  quoteId: String!
+  clientId: String!
+  currency: String!
+  subtotal: String!
+  taxTotal: String!
+  grandTotal: String!
+  status: QuoteToR33Status!
+  errorCode: String
+  auditChecksum: String!
+  checkpoints: [TransitionCheckpoint!]!
+  payloadJson: JSON!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type FederatedResultNode {
+  id: ID!
+  docId: Int
+  source: String!
+  quoteId: String
+  title: String
+  score: Float!
+  rrfScore: Float
+  metadata: JSON
+}
+
+type FederatedResultEdge {
+  cursor: String!
+  node: FederatedResultNode!
+}
+
+type PageInfo {
+  hasNextPage: Boolean!
+  endCursor: String
+  limit: Int!
+  totalItems: Int!
+}
+
+type FederatedResultConnection {
+  edges: [FederatedResultEdge!]!
+  pageInfo: PageInfo!
+}
+
+type QueryPlan {
+  strategy: String!
+  estimatedCost: Float!
+  memoryCeilingBytes: Int!
+  spillToDiskEnabled: Boolean!
+  sources: [String!]!
+  rawPlan: JSON!
+}
+
+type ProgressChunk {
+  stage: ProgressStage!
+  progress: Int!
+  stateId: ID!
+  tenantId: String!
+  status: QuoteToR33Status!
+  auditChecksum: String
+  timestamp: DateTime!
+}
+
+type CloudEventEnvelope {
+  specversion: String!
+  type: String!
+  source: String!
+  id: ID!
+  time: DateTime!
+  datacontenttype: String!
+  subject: String
+  tenantid: String!
+  auditchecksum: String!
+  data: JSON!
+}
+
+type FederatedQueryPayload {
+  degraded: Boolean!
+  errorCode: String
+  queryPlan: QueryPlan!
+  results: FederatedResultConnection!
+  telemetry: JSON!
+}
+
+type ExecuteQuoteToR33Payload {
+  replayed: Boolean!
+  degraded: Boolean!
+  errorCode: String
+  record: QuoteToR33State!
+  queryPlan: QueryPlan
+  results: FederatedResultConnection
+  event: CloudEventEnvelope
+  telemetry: JSON!
+}
+
+type TransitionQuoteToR33Payload {
+  record: QuoteToR33State!
+  event: CloudEventEnvelope!
+  telemetry: JSON!
+}
+
+type HealthzPayload {
+  status: String!
+  service: String!
+  schemaVersion: String!
+  adapter: JSON!
+  featureFlags: JSON!
+  telemetry: JSON!
+  timestamp: DateTime!
+}
+
+type Query {
+  quoteToR33Healthz: HealthzPayload!
+  quoteToR33State(id: ID!): QuoteToR33State
+  quoteToR33FederatedQuery(input: FederatedQuoteToR33QueryInput!): FederatedQueryPayload!
+  quoteToR33StreamProgress(id: ID!): [ProgressChunk!]!
+}
+
+type Mutation {
+  executeQuoteToR33(input: ExecuteQuoteToR33Input!): ExecuteQuoteToR33Payload!
+  transitionQuoteToR33(input: TransitionQuoteToR33Input!): TransitionQuoteToR33Payload!
+}
