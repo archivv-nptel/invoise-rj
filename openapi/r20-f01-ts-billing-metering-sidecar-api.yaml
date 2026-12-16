@@ -1,0 +1,639 @@
+openapi: 3.0.3
+info:
+  title: TS Billing & Metering Sidecar API (R20-F01)
+  version: 1.0.0
+  description: >-
+    OpenAPI 3.0.3 contract for Feature R20-F01 (TS Billing & Metering Sidecar API),
+    owned by R20 and conforming to schema version internal.core.v1.
+  contact:
+    name: R20 Billing & Metering Engineering
+servers:
+  - url: http://localhost
+    description: Local and test runtime server
+tags:
+  - name: Health
+    description: Sidecar readiness, circuit breaker, telemetry buffer, and feature flag health checks.
+  - name: Executions
+    description: Idempotent billing and metering execution lifecycle endpoints.
+  - name: Transitions
+    description: State machine checkpoint transitions for billing and metering executions.
+  - name: Streaming
+    description: Server-Sent Events (SSE) CloudEvents 1.0 execution stream.
+
+paths:
+  /api/v2/invoise_rj/ts-billing-metering-sidecar-api/healthz:
+    get:
+      operationId: getTsBillingMeteringHealthz
+      summary: Sidecar health and diagnostic status
+      tags:
+        - Health
+      responses:
+        '200':
+          description: Sidecar health report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthzResponse'
+
+  /api/v2/invoise_rj/ts-billing-metering-sidecar-api:
+    post:
+      operationId: createTsBillingMeteringExecution
+      summary: Create or idempotently replay a billing and metering execution
+      tags:
+        - Executions
+      parameters:
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/ActorRoleHeader'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+        - $ref: '#/components/parameters/ZedTokenHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecuteRequest'
+      responses:
+        '201':
+          description: Execution created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionResponse'
+        '200':
+          description: Idempotent replay of an existing execution
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionResponse'
+        '401':
+          description: Unauthorized request (missing or invalid authentication context)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden for tenant or actor role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Idempotency key conflict with a different payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Request schema or payload validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v2/invoise_rj/ts-billing-metering-sidecar-api/{executionId}:
+    get:
+      operationId: getTsBillingMeteringExecution
+      summary: Retrieve an existing billing and metering execution by ID
+      tags:
+        - Executions
+      parameters:
+        - $ref: '#/components/parameters/ExecutionIdPath'
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/ActorRoleHeader'
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+        - $ref: '#/components/parameters/ZedTokenHeader'
+      responses:
+        '200':
+          description: Execution state retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionResponse'
+        '401':
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden cross-tenant or unauthorized role access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Execution not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v2/invoise_rj/ts-billing-metering-sidecar-api/{executionId}/transitions:
+    post:
+      operationId: transitionTsBillingMeteringExecution
+      summary: Transition an execution to a new lifecycle state
+      tags:
+        - Transitions
+      parameters:
+        - $ref: '#/components/parameters/ExecutionIdPath'
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/ActorRoleHeader'
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+        - $ref: '#/components/parameters/ZedTokenHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+      responses:
+        '200':
+          description: Execution transitioned to the requested target state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionResponse'
+        '401':
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden cross-tenant or unauthorized role access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Execution not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Invalid state machine transition or version conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Transition payload validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v2/invoise_rj/ts-billing-metering-sidecar-api/{executionId}/stream:
+    get:
+      operationId: streamTsBillingMeteringExecution
+      summary: Stream execution CloudEvents over Server-Sent Events (SSE)
+      tags:
+        - Streaming
+      parameters:
+        - $ref: '#/components/parameters/ExecutionIdPath'
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/ActorRoleHeader'
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+        - $ref: '#/components/parameters/ZedTokenHeader'
+      responses:
+        '200':
+          description: >-
+            Server-Sent Events stream containing frames with event type
+            com.meridian.r20.ts_billing_metering_sidecar_api.v1 and JSON payloads
+            conforming to CloudEventEnvelope.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: >-
+                  SSE payload composed of event, id, and data lines where each data
+                  line encodes a CloudEventEnvelope JSON document.
+        '401':
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden cross-tenant or unauthorized role access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Execution not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  parameters:
+    ExecutionIdPath:
+      name: executionId
+      in: path
+      required: true
+      description: Unique identifier of the billing and metering execution.
+      schema:
+        type: string
+        minLength: 1
+    TenantIdHeader:
+      name: X-Tenant-Id
+      in: header
+      required: true
+      description: Tenant isolation boundary identifier.
+      schema:
+        type: string
+        minLength: 1
+    ActorRoleHeader:
+      name: X-Actor-Role
+      in: header
+      required: true
+      description: Role of the invoking actor for authorization checks.
+      schema:
+        type: string
+        minLength: 1
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Client-supplied idempotency key scoping execution creation per tenant.
+      schema:
+        type: string
+        minLength: 1
+    CorrelationIdHeader:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      description: Optional distributed tracing correlation identifier.
+      schema:
+        type: string
+        minLength: 1
+    ZedTokenHeader:
+      name: ZedToken
+      in: header
+      required: false
+      description: Optional consistency token propagated for authorization freshness.
+      schema:
+        type: string
+        minLength: 1
+
+  schemas:
+    HealthzResponse:
+      type: object
+      additionalProperties: true
+      required:
+        - status
+        - feature_id
+        - owner
+        - schema_version
+        - circuit_breaker
+        - telemetry_buffer
+        - feature_flags
+      properties:
+        status:
+          type: string
+          description: Overall sidecar health status.
+          example: ok
+        feature_id:
+          type: string
+          enum:
+            - R20-F01
+        owner:
+          type: string
+          enum:
+            - R20
+        schema_version:
+          type: string
+          enum:
+            - internal.core.v1
+        circuit_breaker:
+          type: object
+          additionalProperties: true
+          description: Current state and counters of the downstream provider circuit breaker.
+        telemetry_buffer:
+          type: object
+          additionalProperties: true
+          description: Current telemetry ring buffer depth and flush status.
+        feature_flags:
+          type: object
+          additionalProperties: true
+          description: Evaluated R20-F01 runtime feature flags.
+
+    MeteringEvent:
+      type: object
+      additionalProperties: true
+      required:
+        - event_id
+        - metric_key
+        - quantity
+        - unit_price_minor
+      properties:
+        event_id:
+          type: string
+          minLength: 1
+          description: Unique identifier for the metering event.
+        metric_key:
+          type: string
+          minLength: 1
+          description: Metered resource or usage metric key.
+        quantity:
+          type: number
+          description: Measured usage quantity.
+        unit_price_minor:
+          type: integer
+          description: Unit price expressed in minor currency units (e.g., cents).
+        tax_rate_bps:
+          type: integer
+          nullable: true
+          description: Optional tax rate in basis points (100 bps = 1%).
+        recorded_at:
+          type: string
+          nullable: true
+          description: Optional ISO-8601 timestamp when the usage event was recorded.
+
+    DagNode:
+      type: object
+      additionalProperties: true
+      required:
+        - id
+        - type
+      properties:
+        id:
+          type: string
+          minLength: 1
+        type:
+          type: string
+          minLength: 1
+        config:
+          type: object
+          nullable: true
+          additionalProperties: true
+
+    DagEdge:
+      type: object
+      additionalProperties: true
+      required:
+        - from
+        - to
+      properties:
+        from:
+          type: string
+          minLength: 1
+        to:
+          type: string
+          minLength: 1
+
+    ExecutionDag:
+      type: object
+      nullable: true
+      additionalProperties: true
+      properties:
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/DagNode'
+        edges:
+          type: array
+          items:
+            $ref: '#/components/schemas/DagEdge'
+
+    ExecuteRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - schema_version
+        - billing_period
+        - currency
+        - metering_events
+      properties:
+        schema_version:
+          type: string
+          enum:
+            - internal.core.v1
+        billing_period:
+          type: string
+          pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+          description: Billing cycle in YYYY-MM format.
+          example: '2026-12'
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          pattern: '^[A-Z]{3}$'
+          description: ISO-4217 three-letter uppercase currency code.
+          example: USD
+        metering_events:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/MeteringEvent'
+        dag:
+          $ref: '#/components/schemas/ExecutionDag'
+        metadata:
+          type: object
+          nullable: true
+          additionalProperties: true
+
+    TransitionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - schema_version
+        - target_status
+      properties:
+        schema_version:
+          type: string
+          enum:
+            - internal.core.v1
+        target_status:
+          type: string
+          minLength: 1
+          description: Desired target lifecycle status for the execution.
+        checkpoint_note:
+          type: string
+          nullable: true
+          description: Optional audit note recorded with the transition checkpoint.
+        metering_delta:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/MeteringEvent'
+          description: Optional incremental metering events applied during the transition.
+        expected_version:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Optional optimistic concurrency version guard.
+
+    ProviderUnavailableEnvelope:
+      type: object
+      nullable: true
+      additionalProperties: true
+      required:
+        - code
+        - retryable
+        - degraded_fallback_used
+        - correlation_id
+      properties:
+        code:
+          type: string
+          enum:
+            - OWN20_PROVIDER_UNAVAILABLE
+        retryable:
+          type: boolean
+        degraded_fallback_used:
+          type: boolean
+        correlation_id:
+          type: string
+          minLength: 1
+
+    ExecutionResponse:
+      type: object
+      additionalProperties: true
+      required:
+        - schema_version
+        - execution_id
+        - tenant_id
+        - idempotency_key
+        - status
+        - audit_checksum
+        - previous_checksum
+        - version
+        - replayed
+        - degraded_fallback_used
+        - correlation_id
+        - zed_token
+        - metering_summary
+        - dag
+        - error_envelope
+      properties:
+        schema_version:
+          type: string
+          enum:
+            - internal.core.v1
+        execution_id:
+          type: string
+          minLength: 1
+        tenant_id:
+          type: string
+          minLength: 1
+        idempotency_key:
+          type: string
+          minLength: 1
+        status:
+          type: string
+          minLength: 1
+        audit_checksum:
+          type: string
+          minLength: 1
+        previous_checksum:
+          type: string
+          nullable: true
+        version:
+          type: integer
+          minimum: 1
+        replayed:
+          type: boolean
+        degraded_fallback_used:
+          type: boolean
+        correlation_id:
+          type: string
+          minLength: 1
+        zed_token:
+          type: string
+          nullable: true
+        metering_summary:
+          type: object
+          additionalProperties: true
+        dag:
+          $ref: '#/components/schemas/ExecutionDag'
+        error_envelope:
+          $ref: '#/components/schemas/ProviderUnavailableEnvelope'
+
+    ErrorDetail:
+      type: object
+      additionalProperties: true
+      required:
+        - code
+        - message
+        - details
+        - retryable
+      properties:
+        code:
+          type: string
+          minLength: 1
+        message:
+          type: string
+        details:
+          nullable: true
+          oneOf:
+            - type: array
+              items: {}
+            - type: object
+              additionalProperties: true
+        retryable:
+          type: boolean
+
+    ErrorResponse:
+      type: object
+      additionalProperties: true
+      required:
+        - error
+        - correlation_id
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorDetail'
+        correlation_id:
+          type: string
+          minLength: 1
+
+    CloudEventEnvelope:
+      type: object
+      additionalProperties: true
+      required:
+        - specversion
+        - id
+        - source
+        - type
+        - data
+      properties:
+        specversion:
+          type: string
+          enum:
+            - '1.0'
+        id:
+          type: string
+          minLength: 1
+        source:
+          type: string
+          minLength: 1
+        type:
+          type: string
+          enum:
+            - com.meridian.r20.ts_billing_metering_sidecar_api.v1
+        subject:
+          type: string
+          nullable: true
+        datacontenttype:
+          type: string
+          nullable: true
+          example: application/json
+        dataschema:
+          type: string
+          nullable: true
+        time:
+          type: string
+          format: date-time
+          nullable: true
+        tenantid:
+          type: string
+          nullable: true
+        correlationid:
+          type: string
+          nullable: true
+        data:
+          type: object
+          additionalProperties: true
