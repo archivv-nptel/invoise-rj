@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meridian.internal/schemas/events/com.meridian.r20.r26_crm_deal_to_invoice_auto_sync.v1.json",
+  "title": "Meridian R20 R26 CRM Deal-to-Invoice Auto-Sync CloudEvent v1.0",
+  "description": "CloudEvents v1.0 schema for Feature R20-F04 (R26 CRM Deal-to-Invoice Auto-Sync) under contract internal.core.v1.",
+  "type": "object",
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "datacontenttype",
+    "schemaversion",
+    "time",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "const": "/invoise_rj/core/r26/r20-f04"
+    },
+    "type": {
+      "type": "string",
+      "const": "com.meridian.r20.r26_crm_deal_to_invoice_auto_sync.v1"
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "datacontenttype": {
+      "type": "string",
+      "const": "application/json"
+    },
+    "schemaversion": {
+      "type": "string",
+      "const": "internal.core.v1"
+    },
+    "dataschema": {
+      "type": "string",
+      "format": "uri"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "feature_id",
+        "canonical_owner",
+        "execution_id",
+        "tenant_id",
+        "status",
+        "audit_checksum",
+        "correlation_id",
+        "degraded_fallback_used"
+      ],
+      "properties": {
+        "schema_version": {
+          "type": "string",
+          "const": "internal.core.v1"
+        },
+        "feature_id": {
+          "type": "string",
+          "const": "R20-F04"
+        },
+        "canonical_owner": {
+          "type": "string",
+          "minLength": 1
+        },
+        "execution_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "previous_checksum": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "audit_checksum": {
+          "type": "string",
+          "minLength": 1
+        },
+        "correlation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "zed_token": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "degraded_fallback_used": {
+          "type": "boolean"
+        },
+        "replayed": {
+          "type": "boolean"
+        },
+        "error_envelope": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "provider_unavailable": {
+          "type": [
+            "boolean",
+            "string",
+            "object",
+            "null"
+          ]
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}
