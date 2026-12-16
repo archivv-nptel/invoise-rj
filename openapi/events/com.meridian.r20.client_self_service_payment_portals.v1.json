@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.meridian.internal/events/com.meridian.r20.client_self_service_payment_portals.v1.json",
+  "title": "Client Self-Service Payment Portals CloudEvent v1.0",
+  "description": "CloudEvents v1.0 envelope schema for Feature R20-F05 (Client Self-Service Payment Portals) lifecycle events emitted via SSE and event bus.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "schemaversion",
+    "datacontenttype",
+    "time",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "type": "string",
+      "const": "1.0",
+      "description": "CloudEvents specification version."
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique identifier for this event instance."
+    },
+    "source": {
+      "type": "string",
+      "const": "/invoise_rj/core/client/r20-f05",
+      "description": "Canonical event producer URI reference."
+    },
+    "type": {
+      "type": "string",
+      "const": "com.meridian.r20.client_self_service_payment_portals.v1",
+      "description": "CloudEvents v1.0 event type identifier."
+    },
+    "schemaversion": {
+      "type": "string",
+      "const": "internal.core.v1",
+      "description": "Internal canonical schema version extension attribute."
+    },
+    "datacontenttype": {
+      "type": "string",
+      "const": "application/json",
+      "description": "MIME content type of the event data payload."
+    },
+    "subject": {
+      "type": ["string", "null"],
+      "description": "Subject of the event (typically the execution_id)."
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 timestamp when the event was emitted."
+    },
+    "tenantid": {
+      "type": ["string", "null"],
+      "description": "Tenant isolation identifier extension attribute."
+    },
+    "correlationid": {
+      "type": ["string", "null"],
+      "description": "Distributed tracing correlation identifier extension attribute."
+    },
+    "idempotencykey": {
+      "type": ["string", "null"],
+      "description": "Idempotency key extension attribute."
+    },
+    "zedtoken": {
+      "type": ["string", "null"],
+      "description": "Optional authorization consistency token."
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "schema_version",
+        "feature_id",
+        "canonical_owner",
+        "execution_id",
+        "tenant_id",
+        "idempotency_key",
+        "status",
+        "version",
+        "previous_checksum",
+        "audit_checksum",
+        "correlation_id",
+        "zed_token",
+        "degraded_fallback_used",
+        "replayed",
+        "error_envelope",
+        "provider_unavailable",
+        "data"
+      ],
+      "properties": {
+        "schema_version": {
+          "type": "string",
+          "const": "internal.core.v1"
+        },
+        "feature_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "canonical_owner": {
+          "type": "string",
+          "minLength": 1
+        },
+        "execution_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "idempotency_key": {
+          "type": ["string", "null"]
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "previous_checksum": {
+          "type": ["string", "null"]
+        },
+        "audit_checksum": {
+          "type": "string",
+          "minLength": 1
+        },
+        "correlation_id": {
+          "type": ["string", "null"]
+        },
+        "zed_token": {
+          "type": ["string", "null"]
+        },
+        "degraded_fallback_used": {
+          "type": "boolean"
+        },
+        "replayed": {
+          "type": "boolean"
+        },
+        "error_envelope": {
+          "type": ["object", "null"],
+          "additionalProperties": true,
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "retryable": {
+              "type": "boolean"
+            },
+            "details": {
+              "type": ["object", "array", "null"]
+            }
+          }
+        },
+        "provider_unavailable": {
+          "type": "boolean"
+        },
+        "data": {
+          "type": ["object", "null"],
+          "additionalProperties": true
+        }
+      }
+    }
+  }
+}

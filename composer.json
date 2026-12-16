@@ -142,12 +142,16 @@
         "psr-4": {
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
-            "Database\\Seeders\\": "database/seeders/"
+            "Database\\Seeders\\": "database/seeders/",
+            "Core\\Client\\": "core/client/src/"
         },
         "files": [
             "app/Helpers/TranslationHelper.php",
             "app/Helpers/Generic.php",
-            "app/Helpers/ClientPortal.php"
+            "app/Helpers/ClientPortal.php",
+            "core/client/client_self_service_payment_portals_schema.php",
+            "core/client/client_self_service_payment_portals_adapter.php",
+            "core/client/client_self_service_payment_portals_service.php"
         ],
         "classmap": []
     },
