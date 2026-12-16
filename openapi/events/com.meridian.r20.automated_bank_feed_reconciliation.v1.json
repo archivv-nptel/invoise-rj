@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.meridian.internal/events/com.meridian.r20.automated_bank_feed_reconciliation.v1.json",
+  "title": "Meridian R20-F07 Automated Bank Feed Reconciliation CloudEvent v1",
+  "description": "CloudEvents 1.0 schema for automated bank feed reconciliation execution and state transition events.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "specversion",
+    "type",
+    "source",
+    "id",
+    "time",
+    "datacontenttype",
+    "subject",
+    "tenantid",
+    "auditchecksum",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "type": {
+      "type": "string",
+      "const": "com.meridian.r20.automated_bank_feed_reconciliation.v1"
+    },
+    "source": {
+      "type": "string",
+      "const": "/invoise-rj/r20-f07"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "datacontenttype": {
+      "type": "string",
+      "const": "application/json"
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Reconciliation state identifier"
+    },
+    "tenantid": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Tenant identifier owning the reconciliation state"
+    },
+    "auditchecksum": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Chained SHA-256 audit checksum for tamper-evident state transitions"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "RECEIVED",
+            "SCHEDULED",
+            "RECONCILING",
+            "RECONCILED",
+            "DEGRADED_FALLBACK",
+            "DEAD_LETTERED",
+            "FAILED"
+          ]
+        },
+        "previous_status": {
+          "type": "string",
+          "enum": [
+            "RECEIVED",
+            "SCHEDULED",
+            "RECONCILING",
+            "RECONCILED",
+            "DEGRADED_FALLBACK",
+            "DEAD_LETTERED",
+            "FAILED"
+          ]
+        },
+        "bank_account_id": {
+          "type": "string"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "degraded": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "correlation_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "reconciliation": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}
