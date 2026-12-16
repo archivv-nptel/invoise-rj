@@ -13,11 +13,20 @@
     <testsuite name="Unit">
       <directory suffix="Test.php">./tests/Unit</directory>
     </testsuite>
+    <testsuite name="CoreUnit">
+      <directory suffix="Test.php">./tests/Unit/Core</directory>
+    </testsuite>
     <testsuite name="Integration">
       <directory suffix="Test.php">./tests/Integration</directory>
     </testsuite>
     <testsuite name="Feature">
       <directory suffix="Test.php">./tests/Feature</directory>
+    </testsuite>
+    <testsuite name="Contract">
+      <directory suffix="Test.php">./tests/Contract</directory>
+    </testsuite>
+    <testsuite name="Benchmarks">
+      <directory suffix="Test.php">./tests/Benchmarks</directory>
     </testsuite>
     <testsuite name="Pdf">
       <directory suffix="Test.php">./tests/Pdf</directory>
