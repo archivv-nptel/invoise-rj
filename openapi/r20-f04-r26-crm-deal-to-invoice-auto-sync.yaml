@@ -1,0 +1,585 @@
+openapi: 3.0.3
+info:
+  title: R26 CRM Deal-to-Invoice Auto-Sync API
+  description: >-
+    Core-Unique contract specification for Feature R20-F04 (R26 CRM Deal-to-Invoice
+    Auto-Sync) owned by R20 under schema contract internal.core.v1.
+  version: 1.0.0
+  x-schema-version: internal.core.v1
+  x-feature-id: R20-F04
+  x-canonical-owner: R20
+  x-capability-tier: Core-Unique
+servers:
+  - url: /
+    description: Relative API origin
+tags:
+  - name: R26CrmDealToInvoiceAutoSync
+    description: CRM deal-to-invoice auto-sync execution, webhook ingress, transitions, and SSE streaming
+paths:
+  /api/v2/invoise_rj/r26-crm-deal-to-invoice-auto-sync:
+    post:
+      tags:
+        - R26CrmDealToInvoiceAutoSync
+      summary: Execute a CRM deal-to-invoice auto-sync workflow
+      operationId: executeR26CrmDealToInvoiceAutoSync
+      parameters:
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+        - $ref: '#/components/parameters/ZedTokenHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecuteSyncRequest'
+      responses:
+        '201':
+          description: Sync execution created (including degraded fallback executions)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncEnvelope'
+        '200':
+          description: Idempotent replay of an existing sync execution
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncEnvelope'
+        '401':
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden cross-tenant or unauthorized resource access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Idempotency key payload conflict or state version conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/invoise_rj/r26-crm-deal-to-invoice-auto-sync/webhook:
+    post:
+      tags:
+        - R26CrmDealToInvoiceAutoSync
+      summary: Ingest an HMAC-signed CRM webhook for deal-to-invoice auto-sync
+      operationId: ingestR26CrmDealToInvoiceWebhook
+      parameters:
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+        - $ref: '#/components/parameters/WebhookSignatureHeader'
+        - $ref: '#/components/parameters/WebhookSignature256Header'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookSyncRequest'
+      responses:
+        '201':
+          description: Webhook accepted and new sync execution created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncEnvelope'
+        '200':
+          description: Idempotent replay of a previously processed webhook
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncEnvelope'
+        '401':
+          description: Missing or invalid webhook HMAC signature
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden tenant or policy violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Idempotency key payload conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/invoise_rj/r26-crm-deal-to-invoice-auto-sync/healthz:
+    get:
+      tags:
+        - R26CrmDealToInvoiceAutoSync
+      summary: Health check for R20-F04 CRM deal-to-invoice auto-sync service
+      operationId: healthzR26CrmDealToInvoiceAutoSync
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthzResponse'
+  /api/v2/invoise_rj/r26-crm-deal-to-invoice-auto-sync/{executionId}:
+    get:
+      tags:
+        - R26CrmDealToInvoiceAutoSync
+      summary: Retrieve current state of a CRM deal-to-invoice sync execution
+      operationId: getR26CrmDealToInvoiceAutoSyncStatus
+      parameters:
+        - $ref: '#/components/parameters/ExecutionIdPath'
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+        - $ref: '#/components/parameters/ZedTokenHeader'
+      responses:
+        '200':
+          description: Current sync execution envelope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncEnvelope'
+        '401':
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden cross-tenant IDOR access attempt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Execution not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/invoise_rj/r26-crm-deal-to-invoice-auto-sync/{executionId}/transition:
+    post:
+      tags:
+        - R26CrmDealToInvoiceAutoSync
+      summary: Transition a CRM deal-to-invoice sync execution to a new lifecycle state
+      operationId: transitionR26CrmDealToInvoiceAutoSync
+      parameters:
+        - $ref: '#/components/parameters/ExecutionIdPath'
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+        - $ref: '#/components/parameters/ZedTokenHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionSyncRequest'
+      responses:
+        '200':
+          description: Execution transitioned successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncEnvelope'
+        '401':
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden cross-tenant access attempt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Execution not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Invalid state transition or optimistic lock version conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/invoise_rj/r26-crm-deal-to-invoice-auto-sync/{executionId}/stream:
+    get:
+      tags:
+        - R26CrmDealToInvoiceAutoSync
+      summary: Stream CloudEvents v1.0 progress frames via Server-Sent Events
+      operationId: streamR26CrmDealToInvoiceAutoSyncProgress
+      parameters:
+        - $ref: '#/components/parameters/ExecutionIdPath'
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+      responses:
+        '200':
+          description: Server-Sent Events stream of CloudEvents v1.0 frames
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden cross-tenant access attempt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Execution not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  parameters:
+    ExecutionIdPath:
+      name: executionId
+      in: path
+      required: true
+      description: Unique identifier for the CRM deal-to-invoice sync execution
+      schema:
+        type: string
+        minLength: 1
+    TenantIdHeader:
+      name: X-Tenant-Id
+      in: header
+      required: false
+      description: Tenant identifier for strict multi-tenant isolation
+      schema:
+        type: string
+        minLength: 1
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Client-supplied idempotency key for safe retries
+      schema:
+        type: string
+        minLength: 1
+    CorrelationIdHeader:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      description: Distributed tracing correlation identifier
+      schema:
+        type: string
+        minLength: 1
+    ZedTokenHeader:
+      name: X-Zed-Token
+      in: header
+      required: false
+      description: Optional Zanzibar consistency token
+      schema:
+        type: string
+    WebhookSignatureHeader:
+      name: X-Webhook-Signature
+      in: header
+      required: false
+      description: HMAC-SHA256 webhook signature header
+      schema:
+        type: string
+    WebhookSignature256Header:
+      name: X-Signature-256
+      in: header
+      required: false
+      description: Alternative sha256=<hex> HMAC webhook signature header
+      schema:
+        type: string
+  schemas:
+    ExecuteSyncRequest:
+      type: object
+      required:
+        - schema_version
+      properties:
+        schema_version:
+          type: string
+          enum:
+            - internal.core.v1
+        tenant_id:
+          type: string
+          minLength: 1
+        idempotency_key:
+          type: string
+          minLength: 1
+        correlation_id:
+          type: string
+          minLength: 1
+        deal_id:
+          type: string
+          minLength: 1
+        crm_provider:
+          type: string
+          minLength: 1
+        deal_name:
+          type: string
+        deal_stage:
+          type: string
+        amount:
+          type: number
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+        customer_name:
+          type: string
+        customer_email:
+          type: string
+          format: email
+        line_items:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        simulate_provider_unavailable:
+          type: boolean
+        payload:
+          type: object
+          additionalProperties: true
+      additionalProperties: true
+    WebhookSyncRequest:
+      type: object
+      required:
+        - schema_version
+      properties:
+        schema_version:
+          type: string
+          enum:
+            - internal.core.v1
+        tenant_id:
+          type: string
+          minLength: 1
+        idempotency_key:
+          type: string
+          minLength: 1
+        event_id:
+          type: string
+        event_type:
+          type: string
+        crm_provider:
+          type: string
+        deal_id:
+          type: string
+        amount:
+          type: number
+        currency:
+          type: string
+        payload:
+          type: object
+          additionalProperties: true
+      additionalProperties: true
+    TransitionSyncRequest:
+      type: object
+      required:
+        - schema_version
+      properties:
+        schema_version:
+          type: string
+          enum:
+            - internal.core.v1
+        tenant_id:
+          type: string
+          minLength: 1
+        target_status:
+          type: string
+          minLength: 1
+        to_status:
+          type: string
+          minLength: 1
+        status:
+          type: string
+          minLength: 1
+        expected_version:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+      additionalProperties: true
+    ErrorEnvelope:
+      type: object
+      nullable: true
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        retryable:
+          type: boolean
+        details:
+          type: object
+          additionalProperties: true
+      additionalProperties: true
+    SyncEnvelope:
+      type: object
+      required:
+        - schema_version
+        - feature_id
+        - canonical_owner
+        - execution_id
+        - tenant_id
+        - idempotency_key
+        - status
+        - version
+        - previous_checksum
+        - audit_checksum
+        - correlation_id
+        - zed_token
+        - degraded_fallback_used
+        - replayed
+        - error_envelope
+        - provider_unavailable
+        - data
+      properties:
+        schema_version:
+          type: string
+          enum:
+            - internal.core.v1
+        feature_id:
+          type: string
+          enum:
+            - R20-F04
+        canonical_owner:
+          type: string
+          minLength: 1
+        execution_id:
+          type: string
+          minLength: 1
+        tenant_id:
+          type: string
+          minLength: 1
+        idempotency_key:
+          type: string
+          minLength: 1
+        status:
+          type: string
+          minLength: 1
+        version:
+          type: integer
+          minimum: 1
+        previous_checksum:
+          type: string
+          nullable: true
+        audit_checksum:
+          type: string
+          minLength: 1
+        correlation_id:
+          type: string
+          minLength: 1
+        zed_token:
+          type: string
+          nullable: true
+        degraded_fallback_used:
+          type: boolean
+        replayed:
+          type: boolean
+        error_envelope:
+          $ref: '#/components/schemas/ErrorEnvelope'
+        provider_unavailable:
+          nullable: true
+          oneOf:
+            - type: boolean
+            - type: string
+            - type: object
+              additionalProperties: true
+        data:
+          type: object
+          additionalProperties: true
+      additionalProperties: true
+    HealthzResponse:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          minLength: 1
+        schema_version:
+          type: string
+          enum:
+            - internal.core.v1
+        feature_id:
+          type: string
+          enum:
+            - R20-F04
+        canonical_owner:
+          type: string
+        capability_tier:
+          type: string
+        timestamp:
+          type: string
+        checks:
+          type: object
+          additionalProperties: true
+      additionalProperties: true
+    ErrorResponse:
+      type: object
+      properties:
+        schema_version:
+          type: string
+        feature_id:
+          type: string
+        canonical_owner:
+          type: string
+        execution_id:
+          type: string
+          nullable: true
+        tenant_id:
+          type: string
+          nullable: true
+        status:
+          type: string
+          nullable: true
+        correlation_id:
+          type: string
+          nullable: true
+        error_envelope:
+          $ref: '#/components/schemas/ErrorEnvelope'
+        code:
+          type: string
+        message:
+          type: string
+        error:
+          nullable: true
+          oneOf:
+            - type: string
+            - type: object
+              additionalProperties: true
+        errors:
+          type: object
+          additionalProperties: true
+      additionalProperties: true
