@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.meridian.internal/events/com.meridian.r20.quote_to_r33_signature_to_invoice.v1.json",
+  "title": "Meridian R20-F06 Quote-to-R33-Signature-to-Invoice CloudEvent v1.0",
+  "description": "CloudEvents v1.0 schema emitted on Quote-to-R33-Signature-to-Invoice creation and checksummed state transitions.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "specversion",
+    "type",
+    "source",
+    "id",
+    "time",
+    "datacontenttype",
+    "tenantid",
+    "auditchecksum",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "type": {
+      "type": "string",
+      "const": "com.meridian.r20.quote_to_r33_signature_to_invoice.v1"
+    },
+    "source": {
+      "type": "string",
+      "const": "/invoise-rj/r20-f06"
+    },
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "datacontenttype": {
+      "type": "string",
+      "const": "application/json"
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "tenantid": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "auditchecksum": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "state_id",
+        "status",
+        "schema_version"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "state_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "DRAFT_QUOTE",
+            "PENDING_R33_SIGNATURE",
+            "R33_SIGNED",
+            "INVOICE_ISSUED",
+            "DEGRADED_FALLBACK",
+            "FAILED"
+          ]
+        },
+        "schema_version": {
+          "type": "string",
+          "const": "2.0.0"
+        },
+        "quote_id": {
+          "type": "string"
+        },
+        "client_id": {
+          "type": "string"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "grand_total": {
+          "type": "string",
+          "pattern": "^-?\\d+\\.\\d{2}$"
+        },
+        "from_status": {
+          "type": ["string", "null"]
+        },
+        "to_status": {
+          "type": ["string", "null"]
+        },
+        "r33_signature_hash": {
+          "type": ["string", "null"]
+        },
+        "invoice_number": {
+          "type": ["string", "null"]
+        },
+        "degraded": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": ["string", "null"]
+        }
+      }
+    }
+  }
+}
