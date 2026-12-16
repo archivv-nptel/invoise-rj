@@ -142,14 +142,19 @@
         "psr-4": {
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
-            "Database\\Seeders\\": "database/seeders/"
+            "Database\\Seeders\\": "database/seeders/",
+            "Core\\Recurring\\": "core/recurring/src/"
         },
         "files": [
             "app/Helpers/TranslationHelper.php",
             "app/Helpers/Generic.php",
             "app/Helpers/ClientPortal.php"
         ],
-        "classmap": []
+        "classmap": [
+            "core/recurring/recurring_subscription_usage_dunning_schema.php",
+            "core/recurring/recurring_subscription_usage_dunning_service.php",
+            "core/recurring/recurring_subscription_usage_dunning_adapter.php"
+        ]
     },
     "autoload-dev": {
         "psr-4": {
