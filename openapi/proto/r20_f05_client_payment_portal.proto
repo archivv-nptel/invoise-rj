@@ -1,0 +1,71 @@
+syntax = "proto3";
+
+package meridian.r20.f05.clientpaymentportal.v1;
+
+option php_namespace = "Meridian\\R20\\F05\\ClientPaymentPortal\\V1";
+option php_metadata_namespace = "Meridian\\R20\\F05\\ClientPaymentPortal\\V1\\GPBMetadata";
+option go_package = "meridian/r20/f05/clientpaymentportal/v1;clientpaymentportalv1";
+
+// Low-latency policy verification and health check service for
+// Feature R20-F05 (Client Self-Service Payment Portals).
+service ClientPaymentPortalPolicyService {
+  // Evaluates tenant, actor, and payment portal policy constraints with low latency.
+  rpc VerifyPortalPolicy(VerifyPortalPolicyRequest) returns (VerifyPortalPolicyResponse);
+
+  // Reports the serving health of the Client Self-Service Payment Portal policy engine.
+  rpc HealthCheck(HealthCheckRequest) returns (HealthCheckResponse);
+}
+
+message VerifyPortalPolicyRequest {
+  string schema_version = 1;
+  string tenant_id = 2;
+  string actor_role = 3;
+  string idempotency_key = 4;
+  string portal_session_id = 5;
+  string invoice_id = 6;
+  string client_id = 7;
+  double amount = 8;
+  string currency = 9;
+  string payment_method = 10;
+  string zed_token = 11;
+  string correlation_id = 12;
+  string digest_sha256 = 13;
+  string ed25519_signature = 14;
+  string ed25519_public_key = 15;
+  map<string, string> metadata = 16;
+}
+
+message VerifyPortalPolicyResponse {
+  string schema_version = 1;
+  string feature_id = 2;
+  string canonical_owner = 3;
+  bool allowed = 4;
+  string decision_code = 5;
+  string reason = 6;
+  string zed_token = 7;
+  string audit_checksum = 8;
+  bool degraded_fallback_used = 9;
+  bool provider_unavailable = 10;
+  int64 latency_ms = 11;
+  int64 evaluated_at_unix_ms = 12;
+}
+
+message HealthCheckRequest {
+  string service = 1;
+  string tenant_id = 2;
+}
+
+message HealthCheckResponse {
+  enum ServingStatus {
+    SERVING_STATUS_UNSPECIFIED = 0;
+    SERVING = 1;
+    NOT_SERVING = 2;
+    DEGRADED = 3;
+  }
+
+  ServingStatus status = 1;
+  string schema_version = 2;
+  string feature_id = 3;
+  string canonical_owner = 4;
+  int64 checked_at_unix_ms = 5;
+}
