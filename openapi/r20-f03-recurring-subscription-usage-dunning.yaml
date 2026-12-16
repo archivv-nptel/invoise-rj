@@ -1,0 +1,617 @@
+openapi: 3.0.3
+info:
+  title: Recurring Subscription & Usage Dunning API
+  description: >-
+    Core-Unique R20-F03 contract for recurring subscription billing, metered
+    usage aggregation, and automated dunning lifecycle execution with
+    idempotency, Lamport-clock delta catch-up, CloudEvents v1.0 SSE streaming,
+    and degraded provider fallback.
+  version: internal.core.v1
+  contact:
+    name: R20 Core Billing Engineering
+  x-feature-id: R20-F03
+  x-canonical-owner: R20
+  x-ownership-class: Core-Unique
+servers:
+  - url: /
+    description: Relative API base path
+tags:
+  - name: RecurringDunning
+    description: Recurring subscription, metered usage, and dunning lifecycle endpoints
+  - name: Operations
+    description: Health and operational readiness endpoints
+paths:
+  /api/v2/invoise_rj/recurring-subscription-usage-dunning:
+    post:
+      tags:
+        - RecurringDunning
+      summary: Execute or replay a recurring subscription & usage dunning run
+      operationId: executeRecurringSubscriptionUsageDunning
+      parameters:
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XActorRole'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/XCorrelationId'
+        - $ref: '#/components/parameters/XZedToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecuteSyncRequest'
+      responses:
+        '201':
+          description: New recurring subscription & usage dunning execution created
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+            X-Zed-Token:
+              $ref: '#/components/headers/XZedToken'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionResponse'
+        '200':
+          description: Idempotent replay of an existing execution with matching payload hash
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+            X-Zed-Token:
+              $ref: '#/components/headers/XZedToken'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionResponse'
+        '401':
+          description: Missing or invalid tenant authentication context
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Actor role or tenant authorization denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Idempotency key reused with a conflicting request payload or state conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Request payload failed schema validation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v2/invoise_rj/recurring-subscription-usage-dunning/healthz:
+    get:
+      tags:
+        - Operations
+      summary: Health and readiness probe for R20-F03
+      operationId: getRecurringDunningHealthz
+      responses:
+        '200':
+          description: Service is healthy and ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/v2/invoise_rj/recurring-subscription-usage-dunning/{executionId}:
+    get:
+      tags:
+        - RecurringDunning
+      summary: Fetch execution snapshot and optional Lamport-clock delta events
+      operationId: getRecurringDunningSnapshot
+      parameters:
+        - $ref: '#/components/parameters/ExecutionId'
+        - $ref: '#/components/parameters/SinceClock'
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XActorRole'
+        - $ref: '#/components/parameters/XCorrelationId'
+        - $ref: '#/components/parameters/XZedToken'
+      responses:
+        '200':
+          description: Execution snapshot with optional delta catch-up events
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+            X-Zed-Token:
+              $ref: '#/components/headers/XZedToken'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionResponse'
+        '401':
+          description: Missing or invalid tenant authentication context
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Cross-tenant IDOR or forbidden role access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Execution record not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v2/invoise_rj/recurring-subscription-usage-dunning/{executionId}/transition:
+    post:
+      tags:
+        - RecurringDunning
+      summary: Transition an execution to a valid next dunning or billing state
+      operationId: transitionRecurringDunningExecution
+      parameters:
+        - $ref: '#/components/parameters/ExecutionId'
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XActorRole'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/XCorrelationId'
+        - $ref: '#/components/parameters/XZedToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+      responses:
+        '200':
+          description: Execution state transitioned successfully
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+            X-Zed-Token:
+              $ref: '#/components/headers/XZedToken'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionResponse'
+        '401':
+          description: Missing or invalid tenant authentication context
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Cross-tenant IDOR or insufficient actor role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Execution record not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Invalid state transition or optimistic lock conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Transition request payload failed validation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v2/invoise_rj/recurring-subscription-usage-dunning/{executionId}/stream:
+    get:
+      tags:
+        - RecurringDunning
+      summary: Stream execution progress as CloudEvents v1.0 Server-Sent Events
+      operationId: streamRecurringDunningProgress
+      parameters:
+        - $ref: '#/components/parameters/ExecutionId'
+        - $ref: '#/components/parameters/SinceClock'
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XActorRole'
+        - $ref: '#/components/parameters/XCorrelationId'
+        - $ref: '#/components/parameters/XZedToken'
+      responses:
+        '200':
+          description: Server-Sent Events stream of CloudEvents v1.0 frames
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: >-
+                  Newline-delimited SSE frames carrying JSON-serialized
+                  com.meridian.r20.recurring_subscription_usage_dunning.v1
+                  CloudEvents v1.0 envelopes.
+        '401':
+          description: Missing or invalid tenant authentication context
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Cross-tenant IDOR or insufficient actor role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Execution record not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  parameters:
+    ExecutionId:
+      name: executionId
+      in: path
+      required: true
+      description: Unique execution identifier for the recurring subscription & usage dunning run
+      schema:
+        type: string
+        minLength: 1
+    SinceClock:
+      name: since_clock
+      in: query
+      required: false
+      description: Lamport clock watermark for incremental delta catch-up
+      schema:
+        type: integer
+        minimum: 0
+    XTenantId:
+      name: X-Tenant-Id
+      in: header
+      required: true
+      description: Tenant isolation identifier scoping the execution
+      schema:
+        type: string
+        minLength: 1
+    XActorRole:
+      name: X-Actor-Role
+      in: header
+      required: false
+      description: Caller RBAC role (for example billing_admin, finance_operator, viewer)
+      schema:
+        type: string
+        minLength: 1
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Client-supplied idempotency key preventing duplicate billing or dunning execution
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+    XCorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      description: Distributed tracing correlation identifier propagated across responses and events
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    XZedToken:
+      name: X-Zed-Token
+      in: header
+      required: false
+      description: Consistency token for monotonic read-your-writes snapshot queries
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+
+  headers:
+    XCorrelationId:
+      description: Correlation identifier echoed from the request or generated server-side
+      schema:
+        type: string
+    XZedToken:
+      description: Updated monotonic consistency token reflecting the latest state clock
+      schema:
+        type: string
+
+  schemas:
+    ExecuteSyncRequest:
+      type: object
+      description: Payload to initiate or replay a recurring subscription & usage dunning cycle
+      properties:
+        subscription_id:
+          type: string
+          minLength: 1
+        customer_id:
+          type: string
+          minLength: 1
+        invoice_id:
+          type: string
+          nullable: true
+        plan_code:
+          type: string
+          minLength: 1
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          default: USD
+        billing_cycle:
+          type: string
+          enum:
+            - daily
+            - weekly
+            - monthly
+            - quarterly
+            - annual
+            - usage
+        usage_units:
+          type: number
+          minimum: 0
+        unit_price_cents:
+          type: integer
+          minimum: 0
+        amount_due_cents:
+          type: integer
+          minimum: 0
+        dunning_step:
+          type: integer
+          minimum: 0
+        retry_attempt:
+          type: integer
+          minimum: 0
+        simulate_provider_unavailable:
+          type: boolean
+        provider_unavailable:
+          type: boolean
+        force_degraded:
+          type: boolean
+        metadata:
+          type: object
+          nullable: true
+          additionalProperties: true
+      additionalProperties: true
+
+    TransitionRequest:
+      type: object
+      description: Request payload to advance an execution through the dunning state machine
+      properties:
+        target_status:
+          type: string
+          minLength: 1
+        to_status:
+          type: string
+          minLength: 1
+        status:
+          type: string
+          minLength: 1
+        action:
+          type: string
+          nullable: true
+        reason:
+          type: string
+          nullable: true
+        expected_clock:
+          type: integer
+          minimum: 0
+          nullable: true
+        metadata:
+          type: object
+          nullable: true
+          additionalProperties: true
+      additionalProperties: true
+
+    DeltaEvent:
+      type: object
+      description: Incremental state-transition or usage-dunning delta event ordered by Lamport clock
+      properties:
+        sequence:
+          type: integer
+          minimum: 0
+        lamport_clock:
+          type: integer
+          minimum: 0
+        clock:
+          type: integer
+          minimum: 0
+        event_type:
+          type: string
+        from_status:
+          type: string
+          nullable: true
+        to_status:
+          type: string
+          nullable: true
+        status:
+          type: string
+          nullable: true
+        audit_checksum:
+          type: string
+          nullable: true
+        correlation_id:
+          type: string
+          nullable: true
+        occurred_at:
+          type: string
+          nullable: true
+        payload:
+          type: object
+          nullable: true
+          additionalProperties: true
+      additionalProperties: true
+
+    ProviderUnavailableEnvelope:
+      type: object
+      nullable: true
+      description: Structured degraded-mode envelope returned when the upstream payment or dunning provider is unavailable
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          enum:
+            - OWN20_PROVIDER_UNAVAILABLE
+        message:
+          type: string
+          nullable: true
+        provider:
+          type: string
+          nullable: true
+        retryable:
+          type: boolean
+        retry_after_seconds:
+          type: integer
+          minimum: 0
+          nullable: true
+        degraded_fallback_used:
+          type: boolean
+        fallback_strategy:
+          type: string
+          nullable: true
+        correlation_id:
+          type: string
+          nullable: true
+      additionalProperties: true
+
+    ExecutionResponse:
+      type: object
+      description: Canonical execution snapshot returned by create, replay, snapshot, and transition endpoints
+      required:
+        - execution_id
+        - tenant_id
+        - status
+      properties:
+        feature_id:
+          type: string
+          example: R20-F03
+        canonical_owner:
+          type: string
+          example: R20
+        schema_version:
+          type: string
+          example: internal.core.v1
+        execution_id:
+          type: string
+          minLength: 1
+        tenant_id:
+          type: string
+          minLength: 1
+        status:
+          type: string
+          minLength: 1
+        idempotency_key:
+          type: string
+          nullable: true
+        idempotent_replay:
+          type: boolean
+        replay:
+          type: boolean
+        lamport_clock:
+          type: integer
+          minimum: 0
+        clock:
+          type: integer
+          minimum: 0
+        version:
+          type: integer
+          minimum: 0
+        audit_checksum:
+          type: string
+        correlation_id:
+          type: string
+          nullable: true
+        zed_token:
+          type: string
+          nullable: true
+        degraded_fallback_used:
+          type: boolean
+        degraded:
+          type: boolean
+        provider_unavailable:
+          $ref: '#/components/schemas/ProviderUnavailableEnvelope'
+        provider_envelope:
+          $ref: '#/components/schemas/ProviderUnavailableEnvelope'
+        fallback_envelope:
+          $ref: '#/components/schemas/ProviderUnavailableEnvelope'
+        state:
+          type: object
+          nullable: true
+          additionalProperties: true
+        result:
+          type: object
+          nullable: true
+          additionalProperties: true
+        deltas:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeltaEvent'
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeltaEvent'
+        created_at:
+          type: string
+          nullable: true
+        updated_at:
+          type: string
+          nullable: true
+      additionalProperties: true
+
+    ErrorResponse:
+      type: object
+      description: Standard structured error envelope returned by R20-F03 endpoints
+      required:
+        - code
+        - message
+      properties:
+        error:
+          type: string
+          nullable: true
+        code:
+          type: string
+          minLength: 1
+        message:
+          type: string
+          minLength: 1
+        retryable:
+          type: boolean
+        details:
+          type: object
+          nullable: true
+          additionalProperties: true
+        correlation_id:
+          type: string
+          nullable: true
+      additionalProperties: true
+
+    HealthResponse:
+      type: object
+      description: Health probe response payload for R20-F03
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          example: ok
+        feature_id:
+          type: string
+          example: R20-F03
+        canonical_owner:
+          type: string
+          example: R20
+        schema_version:
+          type: string
+          example: internal.core.v1
+        service:
+          type: string
+        timestamp:
+          type: string
+      additionalProperties: true

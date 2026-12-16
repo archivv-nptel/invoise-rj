@@ -1,0 +1,222 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meridian.internal/schemas/r20/f03/recurring_subscription_usage_dunning.v1.json",
+  "title": "Recurring Subscription & Usage Dunning Contract (R20-F03)",
+  "type": "object",
+  "$defs": {
+    "ExecutionStatus": {
+      "type": "string",
+      "enum": [
+        "QUEUED",
+        "VALIDATED",
+        "SYNCHRONIZED",
+        "COMPACTED",
+        "ACTIVE",
+        "DUNNING",
+        "RECOVERED",
+        "SUSPENDED",
+        "DEGRADED_FALLBACK",
+        "COMPLETED",
+        "SETTLED",
+        "ARCHIVED",
+        "FAILED",
+        "CANCELLED"
+      ]
+    },
+    "VectorClock": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "DeltaOperation": {
+      "type": "object",
+      "required": ["delta_id", "node_id", "op", "subscription_id"],
+      "properties": {
+        "delta_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "node_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "lamport": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "vector": {
+          "$ref": "#/$defs/VectorClock"
+        },
+        "op": {
+          "type": "string",
+          "enum": [
+            "UPSERT_SUBSCRIPTION",
+            "RECORD_USAGE",
+            "DUNNING_EVENT",
+            "CANCEL_SUBSCRIPTION"
+          ]
+        },
+        "subscription_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "DunningPolicy": {
+      "type": "object",
+      "properties": {
+        "retry_schedule_days": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 1
+        },
+        "grace_period_days": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "auto_suspend_after_days": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "hard_decline_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "soft_decline_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "ExecutePayload": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "type": "string",
+          "const": "internal.core.v1"
+        },
+        "subscription_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "node_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "deltas": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DeltaOperation"
+          }
+        },
+        "base_state": {
+          "type": "object",
+          "properties": {
+            "lamport": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "vector": {
+              "$ref": "#/$defs/VectorClock"
+            },
+            "subscriptions": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object"
+              }
+            },
+            "dunning_attempts": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "usage_counters": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": true
+        },
+        "subscription": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "dunning_policy": {
+          "$ref": "#/$defs/DunningPolicy"
+        },
+        "max_retained_deltas": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "metadata": {
+          "type": ["object", "null"],
+          "additionalProperties": true
+        }
+      },
+      "anyOf": [
+        { "required": ["subscription_id"] },
+        { "required": ["deltas"] }
+      ],
+      "additionalProperties": true
+    },
+    "TransitionPayload": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "type": "string",
+          "const": "internal.core.v1"
+        },
+        "target_status": {
+          "$ref": "#/$defs/ExecutionStatus"
+        },
+        "target_state": {
+          "$ref": "#/$defs/ExecutionStatus"
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "checkpoint_note": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "metadata": {
+          "type": ["object", "null"],
+          "additionalProperties": true
+        }
+      },
+      "anyOf": [
+        { "required": ["target_status"] },
+        { "required": ["target_state"] }
+      ],
+      "additionalProperties": true
+    }
+  },
+  "oneOf": [
+    { "$ref": "#/$defs/ExecutePayload" },
+    { "$ref": "#/$defs/TransitionPayload" }
+  ]
+}
