@@ -1,0 +1,135 @@
+syntax = "proto3";
+
+package meridian.r20.f02.multicurrencytax.v1;
+
+option go_package = "github.com/meridian/einvoice-svc/gen/r20/f02/multicurrencytax/v1;multicurrencytaxv1";
+option php_namespace = "Core\\MultiCurrency\\Proto\\V1";
+option php_metadata_namespace = "Core\\MultiCurrency\\Proto\\V1\\Metadata";
+
+// MultiCurrencyTaxService defines the Go gRPC sidecar (einvoice-svc) contract
+// for high-throughput multi-currency FX conversion and automated GST/tax calculation.
+service MultiCurrencyTaxService {
+  // Bidirectional streaming RPC for transforming batches of invoice line items
+  // with deterministic currency conversion and GST/tax regime computation.
+  rpc TransformBatchStream(stream TransformBatchChunkRequest) returns (stream TransformBatchChunkResponse);
+
+  // Health check probe for sidecar liveness and readiness verification.
+  rpc HealthCheck(HealthCheckRequest) returns (HealthCheckResponse);
+}
+
+enum TaxRegime {
+  TAX_REGIME_UNSPECIFIED = 0;
+  TAX_REGIME_GST_INTRASTATE = 1;
+  TAX_REGIME_GST_INTERSTATE = 2;
+  TAX_REGIME_GST_EXPORT_ZERO_RATED = 3;
+  TAX_REGIME_VAT_STANDARD = 4;
+  TAX_REGIME_REVERSE_CHARGE = 5;
+  TAX_REGIME_EXEMPT = 6;
+}
+
+enum ServingStatus {
+  SERVING_STATUS_UNSPECIFIED = 0;
+  SERVING_STATUS_SERVING = 1;
+  SERVING_STATUS_DEGRADED = 2;
+  SERVING_STATUS_NOT_SERVING = 3;
+}
+
+message LineItem {
+  string item_id = 1;
+  string sku = 2;
+  string description = 3;
+  string hsn_sac_code = 4;
+  // Exact decimal string representations prevent IEEE-754 rounding drift.
+  string quantity = 5;
+  string unit_price = 6;
+  string discount = 7;
+  string tax_rate_percent = 8;
+  string tax_category = 9;
+  string source_currency = 10;
+  bool tax_exempt = 11;
+}
+
+message TaxBreakdown {
+  string item_id = 1;
+  string source_currency = 2;
+  string target_currency = 3;
+  string fx_rate = 4;
+  string taxable_amount = 5;
+  string cgst_rate_percent = 6;
+  string cgst_amount = 7;
+  string sgst_rate_percent = 8;
+  string sgst_amount = 9;
+  string igst_rate_percent = 10;
+  string igst_amount = 11;
+  string cess_amount = 12;
+  string total_tax_amount = 13;
+  string line_grand_total = 14;
+  TaxRegime applied_regime = 15;
+}
+
+message ProviderUnavailableError {
+  // Standardized R20 error code: "OWN20_PROVIDER_UNAVAILABLE".
+  string code = 1;
+  bool retryable = 2;
+  bool degraded_fallback_used = 3;
+  string correlation_id = 4;
+  string provider_name = 5;
+  string message = 6;
+}
+
+message TransformBatchChunkRequest {
+  string schema_version = 1;
+  string execution_id = 2;
+  string tenant_id = 3;
+  string idempotency_key = 4;
+  string correlation_id = 5;
+  string zed_token = 6;
+  uint32 chunk_sequence = 7;
+  bool is_final_chunk = 8;
+  string base_currency = 9;
+  string target_currency = 10;
+  string jurisdiction = 11;
+  string supplier_state_code = 12;
+  string place_of_supply = 13;
+  string supplier_gstin = 14;
+  string customer_gstin = 15;
+  bool reverse_charge = 16;
+  TaxRegime tax_regime = 17;
+  string fx_rate_override = 18;
+  repeated LineItem line_items = 19;
+  map<string, string> metadata = 20;
+}
+
+message TransformBatchChunkResponse {
+  string schema_version = 1;
+  string execution_id = 2;
+  string tenant_id = 3;
+  string correlation_id = 4;
+  uint32 chunk_sequence = 5;
+  bool is_final_chunk = 6;
+  string applied_fx_rate = 7;
+  bool fx_cache_hit = 8;
+  bool degraded_fallback_used = 9;
+  string chunk_audit_checksum = 10;
+  string subtotal_amount = 11;
+  string total_tax_amount = 12;
+  string grand_total_amount = 13;
+  repeated TaxBreakdown tax_breakdowns = 14;
+  ProviderUnavailableError provider_error = 15;
+  int64 processing_latency_us = 16;
+}
+
+message HealthCheckRequest {
+  string service = 1;
+  string correlation_id = 2;
+}
+
+message HealthCheckResponse {
+  ServingStatus status = 1;
+  string service_name = 2;
+  string feature_id = 3;
+  string schema_version = 4;
+  string version = 5;
+  int64 uptime_seconds = 6;
+  map<string, string> dependency_statuses = 7;
+}

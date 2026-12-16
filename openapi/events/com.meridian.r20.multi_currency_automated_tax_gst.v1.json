@@ -1,0 +1,221 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meridian.invoise-rj.internal/schemas/events/com.meridian.r20.multi_currency_automated_tax_gst.v1.json",
+  "title": "Meridian R20 Multi-Currency & Automated Tax/GST CloudEvent v1",
+  "description": "CloudEvents v1.0 envelope schema for Feature R20-F02 multi-currency conversion and automated GST/tax execution lifecycle events.",
+  "type": "object",
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "datacontenttype",
+    "time",
+    "subject",
+    "tenantid",
+    "correlationid",
+    "schemaversion",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "type": "string",
+      "const": "1.0",
+      "description": "CloudEvents specification version."
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Unique identifier for the event instance."
+    },
+    "source": {
+      "type": "string",
+      "const": "/invoise_rj/core/multi-currency/r20-f02",
+      "description": "Canonical CloudEvents URI-reference source for R20-F02."
+    },
+    "type": {
+      "type": "string",
+      "const": "com.meridian.r20.multi_currency_automated_tax_gst.v1",
+      "description": "Event type identifier for R20-F02."
+    },
+    "datacontenttype": {
+      "type": "string",
+      "const": "application/json",
+      "description": "Content type of the event data payload."
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 timestamp when the event was emitted."
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "description": "Subject identifier (typically the execution ID)."
+    },
+    "tenantid": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Tenant isolation identifier extension attribute."
+    },
+    "correlationid": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Distributed tracing correlation identifier extension attribute."
+    },
+    "schemaversion": {
+      "type": "string",
+      "const": "internal.core.v1",
+      "description": "Internal Meridian contract schema version."
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "execution_id",
+        "tenant_id",
+        "status",
+        "audit_checksum",
+        "degraded_fallback_used",
+        "correlation_id"
+      ],
+      "properties": {
+        "schema_version": {
+          "type": "string",
+          "const": "internal.core.v1"
+        },
+        "execution_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "audit_checksum": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "previous_checksum": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "replayed": {
+          "type": "boolean"
+        },
+        "degraded_fallback_used": {
+          "type": "boolean"
+        },
+        "correlation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "zed_token": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 256
+        },
+        "checkpoint_note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "totals": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "line_results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "pipeline_metrics": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "cache_stats": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "error_envelope": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "code",
+                "retryable",
+                "degraded_fallback_used",
+                "correlation_id"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "const": "OWN20_PROVIDER_UNAVAILABLE"
+                },
+                "retryable": {
+                  "type": "boolean"
+                },
+                "degraded_fallback_used": {
+                  "type": "boolean"
+                },
+                "correlation_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                }
+              },
+              "additionalProperties": true
+            }
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "auditchecksum": {
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64
+    },
+    "degradedfallback": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

@@ -142,14 +142,19 @@
         "psr-4": {
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
-            "Database\\Seeders\\": "database/seeders/"
+            "Database\\Seeders\\": "database/seeders/",
+            "Core\\MultiCurrency\\": "core/multi-currency/src/"
         },
         "files": [
             "app/Helpers/TranslationHelper.php",
             "app/Helpers/Generic.php",
             "app/Helpers/ClientPortal.php"
         ],
-        "classmap": []
+        "classmap": [
+            "core/multi-currency/multi_currency_automated_tax_gst_schema.php",
+            "core/multi-currency/multi_currency_automated_tax_gst_service.php",
+            "core/multi-currency/multi_currency_automated_tax_gst_adapter.php"
+        ]
     },
     "autoload-dev": {
         "psr-4": {

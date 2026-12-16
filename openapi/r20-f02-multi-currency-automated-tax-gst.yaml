@@ -1,0 +1,808 @@
+openapi: 3.0.3
+info:
+  title: Invoise RJ Multi-Currency & Automated Tax/GST API
+  version: internal.core.v1
+  description: >-
+    Internal core contract for Feature R20-F02 (Multi-Currency & Automated Tax/GST),
+    owned by R20 under the Core-Unique tier. Provides idempotent multi-currency tax
+    and GST execution, state-machine transitions with optimistic concurrency,
+    real-time Server-Sent Events (SSE) CloudEvents streaming, and health probes.
+  x-owner: R20
+  x-feature-id: R20-F02
+  x-tier: Core-Unique
+  x-schema-version: internal.core.v1
+
+servers:
+  - url: /
+    description: Application root
+
+tags:
+  - name: MultiCurrencyTax
+    description: Multi-currency conversion and automated GST/tax execution endpoints
+
+paths:
+  /api/v2/invoise_rj/multi-currency-automated-tax-gst:
+    post:
+      tags:
+        - MultiCurrencyTax
+      operationId: executeMultiCurrencyTax
+      summary: Execute or replay a multi-currency automated tax/GST calculation
+      description: >-
+        Executes a multi-currency conversion and GST/tax calculation pipeline.
+        Returns 201 Created for a new idempotent execution and 200 OK when replaying
+        an identical idempotency key and payload. Returns 409 Conflict if the same
+        idempotency key is reused with a different payload.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+        - $ref: '#/components/parameters/ZedTokenHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecuteRequest'
+      responses:
+        '201':
+          description: Execution created successfully (including degraded fallback executions)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionResponse'
+        '200':
+          description: Idempotent replay of an existing execution
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionResponse'
+        '401':
+          description: Missing or invalid authentication credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden due to tenant isolation or missing authorization
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Idempotency key conflict with mismatched request payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Request schema or domain validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v2/invoise_rj/multi-currency-automated-tax-gst/healthz:
+    get:
+      tags:
+        - MultiCurrencyTax
+      operationId: getMultiCurrencyTaxHealthz
+      summary: Liveness and readiness health probe
+      description: Returns health status and subsystem diagnostics for R20-F02.
+      responses:
+        '200':
+          description: Service is healthy and ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/v2/invoise_rj/multi-currency-automated-tax-gst/{executionId}:
+    get:
+      tags:
+        - MultiCurrencyTax
+      operationId: getMultiCurrencyTaxExecution
+      summary: Retrieve an execution by ID
+      description: >-
+        Fetches the current persisted state, audit checksum chain, line results,
+        totals, and telemetry for a tenant-scoped execution.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ExecutionIdPath'
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+        - $ref: '#/components/parameters/ZedTokenHeader'
+      responses:
+        '200':
+          description: Execution retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionResponse'
+        '401':
+          description: Missing or invalid authentication credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Cross-tenant access denied (IDOR protection)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Execution not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v2/invoise_rj/multi-currency-automated-tax-gst/{executionId}/transition:
+    post:
+      tags:
+        - MultiCurrencyTax
+      operationId: transitionMultiCurrencyTaxExecution
+      summary: Transition execution lifecycle status
+      description: >-
+        Transitions an execution to a valid target lifecycle state with optional
+        optimistic concurrency checking via expected_version.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ExecutionIdPath'
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+        - $ref: '#/components/parameters/ZedTokenHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+      responses:
+        '200':
+          description: Transition applied successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionResponse'
+        '401':
+          description: Missing or invalid authentication credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Cross-tenant access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Execution not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Optimistic version conflict or illegal state transition
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Transition request validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v2/invoise_rj/multi-currency-automated-tax-gst/{executionId}/stream:
+    get:
+      tags:
+        - MultiCurrencyTax
+      operationId: streamMultiCurrencyTaxExecution
+      summary: Stream execution progress via Server-Sent Events
+      description: >-
+        Streams CloudEvents v1.0 frames (com.meridian.r20.multi_currency_automated_tax_gst.v1)
+        over text/event-stream for the specified execution.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ExecutionIdPath'
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+        - $ref: '#/components/parameters/ZedTokenHeader'
+      responses:
+        '200':
+          description: Server-Sent Events stream of CloudEvents progress frames
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: >-
+                  Newline-delimited SSE frames containing JSON-serialized
+                  com.meridian.r20.multi_currency_automated_tax_gst.v1 CloudEvents.
+        '401':
+          description: Missing or invalid authentication credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Cross-tenant access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Execution not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    ExecutionIdPath:
+      name: executionId
+      in: path
+      required: true
+      description: Unique identifier of the multi-currency tax execution
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+
+    TenantIdHeader:
+      name: X-Tenant-Id
+      in: header
+      required: false
+      description: Authenticated tenant scope identifier
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Client-supplied idempotency key for safe retries
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+
+    CorrelationIdHeader:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      description: Distributed tracing correlation identifier
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+
+    ZedTokenHeader:
+      name: X-Zed-Token
+      in: header
+      required: false
+      description: Optional SpiceDB/ReBAC consistency zed token
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+
+  schemas:
+    LineItemInput:
+      type: object
+      required:
+        - description
+        - quantity
+        - unit_price
+      properties:
+        item_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          nullable: true
+        sku:
+          type: string
+          maxLength: 128
+          nullable: true
+        description:
+          type: string
+          minLength: 1
+          maxLength: 500
+        hsn_sac_code:
+          type: string
+          maxLength: 32
+          nullable: true
+          description: Harmonized System of Nomenclature (HSN) or Services Accounting Code (SAC)
+        quantity:
+          oneOf:
+            - type: number
+              minimum: 0
+            - type: string
+              minLength: 1
+        unit_price:
+          oneOf:
+            - type: number
+              minimum: 0
+            - type: string
+              minLength: 1
+        discount:
+          nullable: true
+          oneOf:
+            - type: number
+              minimum: 0
+            - type: string
+              minLength: 1
+        tax_rate:
+          nullable: true
+          oneOf:
+            - type: number
+              minimum: 0
+              maximum: 100
+            - type: string
+              minLength: 1
+        tax_category:
+          type: string
+          maxLength: 64
+          nullable: true
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          nullable: true
+        tax_exempt:
+          type: boolean
+          default: false
+      additionalProperties: true
+
+    ExecuteRequest:
+      type: object
+      required:
+        - schema_version
+        - idempotency_key
+        - base_currency
+        - target_currency
+        - line_items
+      properties:
+        schema_version:
+          type: string
+          enum:
+            - internal.core.v1
+          example: internal.core.v1
+        tenant_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          nullable: true
+        idempotency_key:
+          type: string
+          minLength: 1
+          maxLength: 128
+        base_currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          example: USD
+        target_currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          example: INR
+        jurisdiction:
+          type: string
+          minLength: 2
+          maxLength: 32
+          nullable: true
+          example: IN-PB
+        tax_regime:
+          type: string
+          maxLength: 64
+          nullable: true
+          example: GST_INTRASTATE
+        supplier_state_code:
+          type: string
+          maxLength: 16
+          nullable: true
+        place_of_supply:
+          type: string
+          maxLength: 16
+          nullable: true
+        supplier_gstin:
+          type: string
+          maxLength: 32
+          nullable: true
+        customer_gstin:
+          type: string
+          maxLength: 32
+          nullable: true
+        reverse_charge:
+          type: boolean
+          default: false
+        fx_rate_override:
+          nullable: true
+          oneOf:
+            - type: number
+              exclusiveMinimum: 0
+            - type: string
+              minLength: 1
+        simulate_provider_outage:
+          type: boolean
+          default: false
+        line_items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/LineItemInput'
+        metadata:
+          type: object
+          nullable: true
+          additionalProperties: true
+        correlation_id:
+          type: string
+          maxLength: 128
+          nullable: true
+        zed_token:
+          type: string
+          maxLength: 256
+          nullable: true
+      additionalProperties: true
+
+    TransitionRequest:
+      type: object
+      required:
+        - schema_version
+        - target_status
+      properties:
+        schema_version:
+          type: string
+          enum:
+            - internal.core.v1
+          example: internal.core.v1
+        target_status:
+          type: string
+          minLength: 1
+          maxLength: 64
+          example: settled
+          description: Target lifecycle state for the execution state machine
+        expected_version:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Optional optimistic lock version that must match current persisted version
+        checkpoint_note:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Optional audit checkpoint note recorded with the transition
+      additionalProperties: true
+
+    ProviderUnavailableEnvelope:
+      type: object
+      nullable: true
+      required:
+        - code
+        - retryable
+        - degraded_fallback_used
+        - correlation_id
+      properties:
+        code:
+          type: string
+          enum:
+            - OWN20_PROVIDER_UNAVAILABLE
+          example: OWN20_PROVIDER_UNAVAILABLE
+        retryable:
+          type: boolean
+          example: true
+        degraded_fallback_used:
+          type: boolean
+          example: true
+        correlation_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        message:
+          type: string
+          nullable: true
+        provider:
+          type: string
+          nullable: true
+      additionalProperties: true
+
+    TaxTotals:
+      type: object
+      properties:
+        base_currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+        target_currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+        fx_rate:
+          oneOf:
+            - type: number
+            - type: string
+        subtotal:
+          oneOf:
+            - type: number
+            - type: string
+        converted_subtotal:
+          oneOf:
+            - type: number
+            - type: string
+        tax_total:
+          oneOf:
+            - type: number
+            - type: string
+        cgst_total:
+          oneOf:
+            - type: number
+            - type: string
+        sgst_total:
+          oneOf:
+            - type: number
+            - type: string
+        igst_total:
+          oneOf:
+            - type: number
+            - type: string
+        cess_total:
+          oneOf:
+            - type: number
+            - type: string
+        grand_total:
+          oneOf:
+            - type: number
+            - type: string
+      additionalProperties: true
+
+    LineItemResult:
+      type: object
+      properties:
+        item_id:
+          type: string
+          nullable: true
+        description:
+          type: string
+        hsn_sac_code:
+          type: string
+          nullable: true
+        quantity:
+          oneOf:
+            - type: number
+            - type: string
+        unit_price:
+          oneOf:
+            - type: number
+            - type: string
+        taxable_amount:
+          oneOf:
+            - type: number
+            - type: string
+        tax_rate:
+          oneOf:
+            - type: number
+            - type: string
+        tax_amount:
+          oneOf:
+            - type: number
+            - type: string
+        cgst_amount:
+          oneOf:
+            - type: number
+            - type: string
+        sgst_amount:
+          oneOf:
+            - type: number
+            - type: string
+        igst_amount:
+          oneOf:
+            - type: number
+            - type: string
+        line_total:
+          oneOf:
+            - type: number
+            - type: string
+      additionalProperties: true
+
+    PipelineMetrics:
+      type: object
+      properties:
+        duration_ms:
+          oneOf:
+            - type: number
+            - type: integer
+        stages_executed:
+          type: integer
+          minimum: 0
+        line_count:
+          type: integer
+          minimum: 0
+        fx_provider_latency_ms:
+          oneOf:
+            - type: number
+            - type: integer
+          nullable: true
+        tax_engine_latency_ms:
+          oneOf:
+            - type: number
+            - type: integer
+          nullable: true
+      additionalProperties: true
+
+    CacheStats:
+      type: object
+      properties:
+        fx_cache_hit:
+          type: boolean
+        tax_rule_cache_hit:
+          type: boolean
+        hits:
+          type: integer
+          minimum: 0
+        misses:
+          type: integer
+          minimum: 0
+      additionalProperties: true
+
+    ExecutionResponse:
+      type: object
+      required:
+        - schema_version
+        - execution_id
+        - tenant_id
+        - idempotency_key
+        - status
+        - audit_checksum
+        - previous_checksum
+        - version
+        - replayed
+        - degraded_fallback_used
+        - correlation_id
+        - zed_token
+        - totals
+        - line_results
+        - pipeline_metrics
+        - cache_stats
+        - error_envelope
+      properties:
+        schema_version:
+          type: string
+          enum:
+            - internal.core.v1
+          example: internal.core.v1
+        execution_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        tenant_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        idempotency_key:
+          type: string
+          minLength: 1
+          maxLength: 128
+        status:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: >-
+            Current lifecycle status (e.g., pending, calculated, completed,
+            degraded, settled, failed, voided).
+        audit_checksum:
+          type: string
+          minLength: 1
+          maxLength: 128
+        previous_checksum:
+          type: string
+          maxLength: 128
+          nullable: true
+        version:
+          type: integer
+          minimum: 1
+        replayed:
+          type: boolean
+        degraded_fallback_used:
+          type: boolean
+        correlation_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        zed_token:
+          type: string
+          maxLength: 256
+          nullable: true
+        totals:
+          $ref: '#/components/schemas/TaxTotals'
+        line_results:
+          type: array
+          items:
+            $ref: '#/components/schemas/LineItemResult'
+        pipeline_metrics:
+          $ref: '#/components/schemas/PipelineMetrics'
+        cache_stats:
+          $ref: '#/components/schemas/CacheStats'
+        error_envelope:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/ProviderUnavailableEnvelope'
+      additionalProperties: true
+
+    ErrorResponse:
+      type: object
+      properties:
+        schema_version:
+          type: string
+          nullable: true
+        code:
+          type: string
+          nullable: true
+        error:
+          type: string
+          nullable: true
+        message:
+          type: string
+          nullable: true
+        correlation_id:
+          type: string
+          nullable: true
+        retryable:
+          type: boolean
+          nullable: true
+        errors:
+          type: object
+          nullable: true
+          additionalProperties: true
+        details:
+          type: object
+          nullable: true
+          additionalProperties: true
+      additionalProperties: true
+
+    HealthResponse:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          minLength: 1
+          example: ok
+        service:
+          type: string
+          nullable: true
+        feature:
+          type: string
+          nullable: true
+        owner:
+          type: string
+          nullable: true
+        schema_version:
+          type: string
+          nullable: true
+        timestamp:
+          type: string
+          format: date-time
+          nullable: true
+        checks:
+          type: object
+          nullable: true
+          additionalProperties: true
+      additionalProperties: true
