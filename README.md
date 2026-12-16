@@ -92,3 +92,4 @@ Report security issues privately to the maintainers. Upstream's disclosure conta
 ## License
 
 Invoise RJ is derived from Invoice Ninja, which is released under the Elastic License. See [LICENSE](LICENSE) and the companion notices in [packages/MANIFEST.md](packages/MANIFEST.md).
+
