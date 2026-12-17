@@ -1,0 +1,338 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://invoise-rj.internal/schemas/r20-f02/internal.core.v1/multi_currency_automated_tax_gst_schema.json",
+  "title": "R20-F02 Multi-Currency & Automated Tax/GST Contract Schema",
+  "description": "JSON Schema 2020-12 contract for internal.core.v1 execute/transition payloads and CloudEvent com.meridian.r20.multi_currency_automated_tax_gst.v1.",
+  "type": "object",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/ExecutePayload"
+    },
+    {
+      "$ref": "#/$defs/TransitionPayload"
+    },
+    {
+      "$ref": "#/$defs/CloudEvent"
+    }
+  ],
+  "$defs": {
+    "CurrencyCode": {
+      "type": "string",
+      "enum": [
+        "USD",
+        "EUR",
+        "GBP",
+        "INR",
+        "AUD",
+        "CAD",
+        "SGD",
+        "JPY",
+        "CHF",
+        "SEK",
+        "NOK",
+        "DKK",
+        "NZD",
+        "AED",
+        "BRL",
+        "MXN"
+      ]
+    },
+    "TaxRegime": {
+      "type": "string",
+      "enum": [
+        "EU_VAT",
+        "IN_GST",
+        "UK_VAT",
+        "AU_GST",
+        "SG_GST",
+        "CA_GST_HST",
+        "US_SALES",
+        "EXEMPT"
+      ]
+    },
+    "PeppolTaxCategory": {
+      "type": "string",
+      "enum": [
+        "S",
+        "Z",
+        "E",
+        "AE",
+        "K",
+        "G",
+        "O"
+      ]
+    },
+    "ExecutionStatus": {
+      "type": "string",
+      "enum": [
+        "QUEUED",
+        "VALIDATED",
+        "TRANSFORMING",
+        "CHECKPOINTED",
+        "DEGRADED_FALLBACK",
+        "COMPLETED",
+        "FAILED",
+        "CANCELLED",
+        "SETTLED",
+        "ARCHIVED"
+      ]
+    },
+    "DecimalValue": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)$"
+        },
+        {
+          "type": "number"
+        }
+      ]
+    },
+    "Metadata": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "maxProperties": 32,
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ]
+          }
+        }
+      ]
+    },
+    "LineItem": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "line_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "quantity": {
+          "$ref": "#/$defs/DecimalValue"
+        },
+        "unit_price": {
+          "$ref": "#/$defs/DecimalValue"
+        },
+        "amount": {
+          "$ref": "#/$defs/DecimalValue"
+        },
+        "discount_amount": {
+          "$ref": "#/$defs/DecimalValue"
+        },
+        "source_currency": {
+          "$ref": "#/$defs/CurrencyCode"
+        },
+        "currency": {
+          "$ref": "#/$defs/CurrencyCode"
+        },
+        "tax_category": {
+          "$ref": "#/$defs/PeppolTaxCategory"
+        },
+        "peppol_tax_category": {
+          "$ref": "#/$defs/PeppolTaxCategory"
+        },
+        "reverse_charge": {
+          "type": "boolean"
+        },
+        "inter_state": {
+          "type": "boolean"
+        },
+        "peppol_scheme_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}$"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "unit_price"
+          ]
+        },
+        {
+          "required": [
+            "amount"
+          ]
+        }
+      ]
+    },
+    "ExecutePayload": {
+      "type": "object",
+      "required": [
+        "target_currency",
+        "line_items"
+      ],
+      "properties": {
+        "source_currency": {
+          "$ref": "#/$defs/CurrencyCode"
+        },
+        "target_currency": {
+          "$ref": "#/$defs/CurrencyCode"
+        },
+        "tax_regime": {
+          "$ref": "#/$defs/TaxRegime"
+        },
+        "country_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[A-Z]{2}$"
+        },
+        "state_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "reverse_charge": {
+          "type": "boolean"
+        },
+        "inter_state": {
+          "type": "boolean"
+        },
+        "fx_rate_override": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/DecimalValue"
+            }
+          ]
+        },
+        "peppol_scheme_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}$"
+        },
+        "batch_window_size": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 256
+        },
+        "line_items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5000,
+          "items": {
+            "$ref": "#/$defs/LineItem"
+          }
+        },
+        "metadata": {
+          "$ref": "#/$defs/Metadata"
+        }
+      }
+    },
+    "TransitionPayload": {
+      "type": "object",
+      "required": [
+        "target_status"
+      ],
+      "properties": {
+        "target_status": {
+          "$ref": "#/$defs/ExecutionStatus"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "metadata": {
+          "$ref": "#/$defs/Metadata"
+        }
+      }
+    },
+    "CloudEvent": {
+      "type": "object",
+      "required": [
+        "specversion",
+        "id",
+        "source",
+        "type",
+        "subject",
+        "time",
+        "datacontenttype",
+        "tenantid",
+        "correlationid",
+        "schemaversion",
+        "sequence",
+        "auditchecksum",
+        "degradedfallback",
+        "data"
+      ],
+      "properties": {
+        "specversion": {
+          "const": "1.0"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "const": "/invoise_rj/core/multi-currency/r20-f02"
+        },
+        "type": {
+          "const": "com.meridian.r20.multi_currency_automated_tax_gst.v1"
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1
+        },
+        "time": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "datacontenttype": {
+          "const": "application/json"
+        },
+        "tenantid": {
+          "type": "string",
+          "minLength": 1
+        },
+        "correlationid": {
+          "type": "string",
+          "minLength": 1
+        },
+        "schemaversion": {
+          "const": "internal.core.v1"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "auditchecksum": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "degradedfallback": {
+          "type": "boolean"
+        },
+        "data": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}
