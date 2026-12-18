@@ -1,0 +1,358 @@
+openapi: 3.1.0
+info:
+  title: R07 Telemetry, Error & Usage Metering Hook API (R20-F11)
+  version: 1.0.0
+  description: >
+    Adaptive head + tail OpenTelemetry trace sampling, SLO error-budget burn-rate window
+    aggregation, usage metering, <1.5% CPU instrumentation overhead SLA guard, SES-1 RBAC
+    and cross-tenant IDOR protection, SES-2 deterministic degraded fallback (<500ms), and
+    SES-3 SHA-256 audit checksum chain with CloudEvents 1.0 emission.
+  x-contract-id: OWN-14
+  x-contract-schema: contracts.telemetry.otel.v1
+  x-feature-id: R20-F11
+
+servers:
+  - url: /api/v2/invoise_rj/r07-telemetry-error-usage-metering-hook
+
+paths:
+  /healthz:
+    get:
+      operationId: r20F11Healthz
+      summary: Health and circuit-breaker status for the R07 telemetry metering hook
+      responses:
+        '200':
+          description: Service health status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthzResponse'
+
+  /ingest:
+    post:
+      operationId: r20F11IngestTelemetry
+      summary: Ingest telemetry spans, apply adaptive head+tail sampling, compute SLO burn-rate and usage metering
+      parameters:
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XTenantScopes'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelemetryIngestPayload'
+      responses:
+        '201':
+          description: Telemetry SLO window processed or persisted in degraded fallback mode
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelemetryIngestResponse'
+        '200':
+          description: Idempotent replay of a previously processed telemetry SLO window
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelemetryIngestResponse'
+        '400':
+          description: SSRF or malformed request error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing tenant authentication header
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Insufficient RBAC scope (requires r20:f11:execute)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Idempotency-Key reused with a conflicting payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error on headers or OWN-14 telemetry payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /{id}:
+    get:
+      operationId: r20F11GetWindowById
+      summary: Retrieve a persisted telemetry SLO window record by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9._:-]+$'
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XTenantScopes'
+      responses:
+        '200':
+          description: Telemetry SLO window record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelemetryWindowRecordResponse'
+        '401':
+          description: Missing tenant authentication header
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Insufficient RBAC scope (requires r20:f11:read) or cross-tenant IDOR denial
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Record not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  parameters:
+    XTenantId:
+      name: X-Tenant-Id
+      in: header
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-zA-Z0-9][a-zA-Z0-9._:-]{1,63}$'
+    XTenantScopes:
+      name: X-Tenant-Scopes
+      in: header
+      required: true
+      description: Comma- or space-separated RBAC scopes (r20:f11:read, r20:f11:execute)
+      schema:
+        type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+        pattern: '^[a-zA-Z0-9._:-]{1,128}$'
+
+  schemas:
+    HealthzResponse:
+      type: object
+      required: [status, service, feature, contract, schema, mode, circuit_breaker, cpu_overhead_sla_pct, timestamp]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        service:
+          type: string
+        feature:
+          type: string
+          const: R20-F11
+        contract:
+          type: string
+          const: OWN-14
+        schema:
+          type: string
+          const: contracts.telemetry.otel.v1
+        mode:
+          type: string
+          enum: [standalone, otlp]
+        circuit_breaker:
+          type: object
+          required: [state, consecutive_failures, failure_threshold]
+          properties:
+            state:
+              type: string
+              enum: [closed, open, half_open]
+            consecutive_failures:
+              type: integer
+            failure_threshold:
+              type: integer
+        cpu_overhead_sla_pct:
+          type: number
+          const: 1.5
+        timestamp:
+          type: string
+          format: date-time
+
+    SpanItem:
+      type: object
+      required: [trace_id, span_id, operation, duration_ms]
+      properties:
+        trace_id:
+          type: string
+        span_id:
+          type: string
+        operation:
+          type: string
+        service:
+          type: string
+        duration_ms:
+          type: number
+          minimum: 0
+        status:
+          type: string
+          enum: [OK, ERROR, UNSET]
+          default: OK
+        http_status:
+          type: integer
+          minimum: 100
+          maximum: 599
+        error:
+          type: boolean
+        error_code:
+          type: string
+        exception_type:
+          type: string
+        cost_usd:
+          type: number
+          minimum: 0
+        tokens_total:
+          type: integer
+          minimum: 0
+        cost_anomaly:
+          type: boolean
+        attributes:
+          type: object
+          additionalProperties: true
+
+    TelemetryIngestPayload:
+      type: object
+      required: [service_name, spans]
+      properties:
+        service_name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        environment:
+          type: string
+          default: production
+        window_seconds:
+          type: integer
+          minimum: 1
+          maximum: 86400
+          default: 300
+        spans:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/SpanItem'
+        usage_metrics:
+          type: object
+          additionalProperties: true
+        slo_config:
+          type: object
+          properties:
+            slo_target:
+              type: number
+              exclusiveMinimum: 0.5
+              maximum: 0.999999
+            nominal_sample_rate:
+              type: number
+              minimum: 0
+              maximum: 1
+            high_latency_threshold_ms:
+              type: number
+              minimum: 1
+            cost_anomaly_threshold_usd:
+              type: number
+              minimum: 0
+            token_anomaly_threshold:
+              type: integer
+              minimum: 1
+        observed_cpu_overhead_pct:
+          type: number
+          minimum: 0
+          maximum: 100
+
+    TelemetryIngestResponse:
+      type: object
+      required: [http_status, replayed, id, tenant_id, idempotency_key, status, audit_checksum, processing_ms, result, cloudevent]
+      properties:
+        http_status:
+          type: integer
+          enum: [200, 201]
+        replayed:
+          type: boolean
+        id:
+          type: string
+        tenant_id:
+          type: string
+        idempotency_key:
+          type: string
+        status:
+          type: string
+          enum: [processed, degraded]
+        audit_checksum:
+          type: string
+          minLength: 64
+          maxLength: 64
+        previous_checksum:
+          type: string
+        processing_ms:
+          type: number
+        result:
+          type: object
+          additionalProperties: true
+        cloudevent:
+          type: object
+          additionalProperties: true
+
+    TelemetryWindowRecordResponse:
+      type: object
+      required: [id, tenant_id, idempotency_key, status, audit_checksum, result, cloudevent]
+      properties:
+        id:
+          type: string
+        tenant_id:
+          type: string
+        idempotency_key:
+          type: string
+        status:
+          type: string
+          enum: [processed, degraded]
+        audit_checksum:
+          type: string
+          minLength: 64
+          maxLength: 64
+        previous_checksum:
+          type: string
+        result:
+          type: object
+          additionalProperties: true
+        cloudevent:
+          type: object
+          additionalProperties: true
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, status]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            status:
+              type: integer
+            details:
+              type: object
+              additionalProperties: true
