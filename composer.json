@@ -142,12 +142,16 @@
         "psr-4": {
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
-            "Database\\Seeders\\": "database/seeders/"
+            "Database\\Seeders\\": "database/seeders/",
+            "CiSuite\\Quality\\": "tests/ci-suite/src/"
         },
         "files": [
             "app/Helpers/TranslationHelper.php",
             "app/Helpers/Generic.php",
-            "app/Helpers/ClientPortal.php"
+            "app/Helpers/ClientPortal.php",
+            "tests/ci-suite/automated_contract_load_regression_ci_suite_schema.php",
+            "tests/ci-suite/automated_contract_load_regression_ci_suite_adapter.php",
+            "tests/ci-suite/automated_contract_load_regression_ci_suite_service.php"
         ],
         "classmap": []
     },
