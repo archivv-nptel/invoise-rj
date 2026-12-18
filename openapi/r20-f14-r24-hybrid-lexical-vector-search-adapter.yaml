@@ -1,0 +1,299 @@
+openapi: 3.0.3
+info:
+  title: R24 Hybrid Lexical-Vector Search Adapter API (R20-F14)
+  version: 1.0.0
+  description: >
+    OWN-07 (contracts.search.hybrid.http.v1) hybrid lexical (BM25) and quantized ANN
+    cosine-similarity search adapter with Reciprocal Rank Fusion (RRF), strict tenant
+    isolation, SES-1 RBAC/IDOR enforcement, SES-2 deterministic lexical-only degraded
+    fallback (<500ms), and SES-3 SHA-256 audit checksum chain with CloudEvents 1.0.
+  x-contract-id: OWN-07
+  x-contract-schema: contracts.search.hybrid.http.v1
+  x-feature-id: R20-F14
+servers:
+  - url: /api/v2/invoise_rj/r24-hybrid-lexical-vector-search-adapter
+paths:
+  /healthz:
+    get:
+      summary: Health check and P95 SLA telemetry
+      operationId: r20F14Healthz
+      responses:
+        '200':
+          description: Service health status
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                  - service
+                  - feature
+                  - contract
+                  - schema
+                  - p95_sla_ms
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: r24-hybrid-lexical-vector-search-adapter
+                  feature:
+                    type: string
+                    example: R20-F14
+                  contract:
+                    type: string
+                    example: OWN-07
+                  schema:
+                    type: string
+                    example: contracts.search.hybrid.http.v1
+                  mode:
+                    type: string
+                    enum: [standalone, meili_vector]
+                  p95_sla_ms:
+                    type: number
+                    example: 45.0
+                  observed_p95_ms:
+                    type: number
+                  timestamp:
+                    type: string
+                    format: date-time
+  /query:
+    post:
+      summary: Execute tenant-isolated hybrid BM25 + quantized vector RRF search
+      operationId: r20F14HybridQuery
+      parameters:
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/TenantScopesHeader'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HybridSearchQueryRequest'
+      responses:
+        '201':
+          description: Hybrid search executed and checkpoint recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HybridSearchResponse'
+        '200':
+          description: Idempotent replay of an identical prior hybrid search request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HybridSearchResponse'
+        '401':
+          $ref: '#/components/responses/DomainError'
+        '403':
+          $ref: '#/components/responses/DomainError'
+        '409':
+          $ref: '#/components/responses/DomainError'
+        '422':
+          $ref: '#/components/responses/DomainError'
+  /{id}:
+    get:
+      summary: Fetch a persisted hybrid search checkpoint by ID
+      operationId: r20F14GetCheckpointById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9._:-]+$'
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/TenantScopesHeader'
+      responses:
+        '200':
+          description: Tenant-owned search checkpoint record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckpointRecord'
+        '401':
+          $ref: '#/components/responses/DomainError'
+        '403':
+          $ref: '#/components/responses/DomainError'
+        '404':
+          $ref: '#/components/responses/DomainError'
+components:
+  parameters:
+    TenantIdHeader:
+      name: X-Tenant-Id
+      in: header
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-zA-Z0-9][a-zA-Z0-9._:-]{1,63}$'
+    TenantScopesHeader:
+      name: X-Tenant-Scopes
+      in: header
+      required: true
+      description: Comma or whitespace separated scopes (r20:f14:read, r20:f14:execute)
+      schema:
+        type: string
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+  schemas:
+    SearchDocument:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+        tenant_id:
+          type: string
+        title:
+          type: string
+        text:
+          type: string
+        content:
+          type: string
+        vector:
+          type: array
+          items:
+            type: number
+        metadata:
+          type: object
+          additionalProperties: true
+    HybridSearchQueryRequest:
+      type: object
+      required:
+        - query
+        - documents
+      properties:
+        index_name:
+          type: string
+          default: invoices
+        query:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        query_vector:
+          type: array
+          items:
+            type: number
+        top_k:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 10
+        rrf_k:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 60
+        documents:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/SearchDocument'
+        filters:
+          type: object
+          additionalProperties: true
+    HybridSearchResponse:
+      type: object
+      required:
+        - id
+        - tenant_id
+        - idempotency_key
+        - status
+        - audit_checksum
+        - replayed
+        - result
+        - cloudevent
+      properties:
+        http_status:
+          type: integer
+        replayed:
+          type: boolean
+        id:
+          type: string
+        tenant_id:
+          type: string
+        idempotency_key:
+          type: string
+        status:
+          type: string
+          enum: [processed, degraded, synced]
+        audit_checksum:
+          type: string
+          minLength: 64
+          maxLength: 64
+        processing_ms:
+          type: number
+        result:
+          type: object
+          additionalProperties: true
+        cloudevent:
+          type: object
+          additionalProperties: true
+    CheckpointRecord:
+      type: object
+      required:
+        - id
+        - tenant_id
+        - idempotency_key
+        - status
+        - audit_checksum
+        - result
+        - cloudevent
+      properties:
+        id:
+          type: string
+        tenant_id:
+          type: string
+        idempotency_key:
+          type: string
+        status:
+          type: string
+        audit_checksum:
+          type: string
+          minLength: 64
+          maxLength: 64
+        previous_checksum:
+          type: string
+          minLength: 64
+          maxLength: 64
+        result:
+          type: object
+          additionalProperties: true
+        cloudevent:
+          type: object
+          additionalProperties: true
+  responses:
+    DomainError:
+      description: Structured domain error response
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - error
+            properties:
+              error:
+                type: object
+                required:
+                  - code
+                  - message
+                  - status
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+                  status:
+                    type: integer
+                  details:
+                    type: object
+                    additionalProperties: true

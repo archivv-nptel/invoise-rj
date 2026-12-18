@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meridian.invoise-rj.internal/schemas/events/com.meridian.r20.r24_hybrid_lexical_vector_search_adapter.v1.json",
+  "title": "com.meridian.r20.r24_hybrid_lexical_vector_search_adapter.v1",
+  "description": "CloudEvents 1.0 schema for R20-F14 R24 Hybrid Lexical-Vector Search Adapter (OWN-07).",
+  "type": "object",
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "datacontenttype",
+    "subject",
+    "time",
+    "contractid",
+    "contractschema",
+    "tenantid",
+    "auditchecksum",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "source": {
+      "const": "/invoise-rj/r20-f14"
+    },
+    "type": {
+      "const": "com.meridian.r20.r24_hybrid_lexical_vector_search_adapter.v1"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "contractid": {
+      "const": "OWN-07"
+    },
+    "contractschema": {
+      "const": "contracts.search.hybrid.http.v1"
+    },
+    "tenantid": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{1,63}$"
+    },
+    "auditchecksum": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "contract_id",
+        "contract_schema",
+        "index_name"
+      ],
+      "properties": {
+        "contract_id": {
+          "const": "OWN-07"
+        },
+        "contract_schema": {
+          "const": "contracts.search.hybrid.http.v1"
+        },
+        "index_name": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string"
+        },
+        "degraded": {
+          "type": "boolean"
+        },
+        "fallback_reason": {
+          "type": ["string", "null"]
+        },
+        "ranking": {
+          "type": "object"
+        },
+        "backend": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}
