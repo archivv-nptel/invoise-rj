@@ -142,12 +142,16 @@
         "psr-4": {
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
-            "Database\\Seeders\\": "database/seeders/"
+            "Database\\Seeders\\": "database/seeders/",
+            "Ai\\Router\\": "ai/router/src/"
         },
         "files": [
             "app/Helpers/TranslationHelper.php",
             "app/Helpers/Generic.php",
-            "app/Helpers/ClientPortal.php"
+            "app/Helpers/ClientPortal.php",
+            "ai/router/r38_unified_ai_router_dlp_guardrails_schema.php",
+            "ai/router/r38_unified_ai_router_dlp_guardrails_adapter.php",
+            "ai/router/r38_unified_ai_router_dlp_guardrails_service.php"
         ],
         "classmap": []
     },
