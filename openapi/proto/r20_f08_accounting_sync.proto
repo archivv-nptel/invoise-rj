@@ -1,0 +1,104 @@
+syntax = "proto3";
+
+package invoise_rj.core.accounting.v1;
+
+option php_namespace = "InvoiseRj\\Core\\Accounting\\V1";
+option go_package = "github.com/archivv-nptel/invoise-rj/gen/core/accounting/v1;accountingv1";
+
+// R20-F08 Accounting Sync (Xero / QuickBooks / Tally) gRPC sidecar contract.
+// Executed across an mTLS sidecar boundary with capability-restricted WASM isolates
+// (cold-start < 20ms, CPU/RAM hard quota enforcement within 5ms, deterministic fallback < 500ms).
+service AccountingSyncSidecarService {
+  rpc Healthz(HealthzRequest) returns (HealthzResponse);
+  rpc ExecuteSync(ExecuteSyncRequest) returns (ExecuteSyncResponse);
+  rpc GetSyncState(GetSyncStateRequest) returns (GetSyncStateResponse);
+  rpc StreamSyncProgress(StreamSyncProgressRequest) returns (stream SyncProgressFrame);
+  rpc TransitionSyncState(TransitionSyncStateRequest) returns (TransitionSyncStateResponse);
+}
+
+message HealthzRequest {}
+
+message HealthzResponse {
+  string status = 1;
+  string feature_id = 2;
+  string service = 3;
+  repeated string providers = 4;
+  string timestamp = 5;
+}
+
+message ExecuteSyncRequest {
+  string tenant_id = 1;
+  repeated string tenant_scopes = 2;
+  string idempotency_key = 3;
+  string correlation_id = 4;
+  string provider = 5;
+  string lens_version = 6;
+  string entity_type = 7;
+  string entity_id = 8;
+  string payload_json = 9;
+  repeated string capabilities = 10;
+  bool force_degraded = 11;
+}
+
+message IsolateTelemetry {
+  string isolate_id = 1;
+  string runtime = 2;
+  bool warm_hit = 3;
+  double cold_start_ms = 4;
+  bool contained = 5;
+  bool host_process_intact = 6;
+}
+
+message AccountingSyncState {
+  string id = 1;
+  string tenant_id = 2;
+  string provider = 3;
+  string lens_version = 4;
+  string status = 5;
+  string idempotency_key = 6;
+  string audit_checksum = 7;
+  string previous_checksum = 8;
+  bool degraded = 9;
+  IsolateTelemetry isolate = 10;
+}
+
+message ExecuteSyncResponse {
+  bool idempotent_replay = 1;
+  AccountingSyncState state = 2;
+  string cloudevent_json = 3;
+}
+
+message GetSyncStateRequest {
+  string tenant_id = 1;
+  repeated string tenant_scopes = 2;
+  string state_id = 3;
+}
+
+message GetSyncStateResponse {
+  AccountingSyncState state = 1;
+}
+
+message StreamSyncProgressRequest {
+  string tenant_id = 1;
+  repeated string tenant_scopes = 2;
+  string state_id = 3;
+}
+
+message SyncProgressFrame {
+  int32 sequence = 1;
+  string stage = 2;
+  string status = 3;
+  double elapsed_ms = 4;
+}
+
+message TransitionSyncStateRequest {
+  string tenant_id = 1;
+  repeated string tenant_scopes = 2;
+  string state_id = 3;
+  string target_status = 4;
+  string reason = 5;
+}
+
+message TransitionSyncStateResponse {
+  AccountingSyncState state = 1;
+}

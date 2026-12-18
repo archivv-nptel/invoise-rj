@@ -79,4 +79,24 @@ final class AccountingSyncContractTest extends TestCase
         $this->assertStringContainsString('/{id}/stream', $content);
         $this->assertStringContainsString('/{id}/transition', $content);
     }
+
+    public function testProto3SidecarContractAndTypedTypeScriptSdkExist(): void
+    {
+        $root = dirname(__DIR__, 2);
+
+        $protoPath = $root . '/openapi/proto/r20_f08_accounting_sync.proto';
+        $this->assertFileExists($protoPath);
+        $proto = (string) file_get_contents($protoPath);
+        $this->assertStringContainsString('syntax = "proto3";', $proto);
+        $this->assertStringContainsString('package invoise_rj.core.accounting.v1;', $proto);
+        $this->assertStringContainsString('service AccountingSyncSidecarService', $proto);
+        $this->assertStringContainsString('rpc ExecuteSync', $proto);
+
+        $tsPath = $root . '/core/accounting/client/accounting_sync_xero_quickbooks_tally_client.ts';
+        $this->assertFileExists($tsPath);
+        $ts = (string) file_get_contents($tsPath);
+        $this->assertStringContainsString('class AccountingSyncXeroQuickbooksTallyClient', $ts);
+        $this->assertStringContainsString('/api/v2/invoise_rj/accounting-sync-xero-quickbooks-tally', $ts);
+        $this->assertStringContainsString('Idempotency-Key', $ts);
+    }
 }
