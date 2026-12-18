@@ -1,0 +1,307 @@
+openapi: 3.0.3
+info:
+  title: R38 Unified AI Router & DLP Guardrails (R20-F10)
+  version: 1.0.0
+  description: >-
+    Pareto cost-latency-quality AI model router with deterministic DLP guardrail scanning,
+    tenant RBAC/IDOR isolation (SES-1), deterministic degraded fallback under 500ms (SES-2),
+    and SHA-256 audit checksum chain with CloudEvents 1.0 emission (SES-3).
+  x-feature-id: R20-F10
+  x-contract-id: OWN-04
+  x-contract-schema: contracts.ai.router.openai.v1
+  x-cloudevent-type: com.meridian.r20.r38_unified_ai_router_dlp_guardrails.v1
+  x-cloudevent-source: /invoise-rj/r20-f10
+servers:
+  - url: /
+paths:
+  /api/v2/invoise_rj/r38-unified-ai-router-dlp-guardrails/healthz:
+    get:
+      operationId: r20F10Healthz
+      summary: Service health and SLA status
+      responses:
+        '200':
+          description: Service healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthzResponse'
+  /api/v2/invoise_rj/r38-unified-ai-router-dlp-guardrails/route:
+    post:
+      operationId: r20F10RouteCompletion
+      summary: Scan messages with DLP guardrails and route completion on the Pareto frontier
+      parameters:
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/TenantScopesHeader'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RouteRequest'
+      responses:
+        '201':
+          description: New routing trace created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouteTraceResponse'
+        '200':
+          description: Idempotent replay of existing routing trace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouteTraceResponse'
+        '400':
+          description: Missing or invalid tenant or idempotency header
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Missing required r20:f10:execute scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Idempotency key conflict with different payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Schema validation failure or no eligible model
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/invoise_rj/r38-unified-ai-router-dlp-guardrails/{id}:
+    get:
+      operationId: r20F10GetRoutingTraceById
+      summary: Retrieve an AI routing trace by ID with tenant ownership enforcement
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/TenantScopesHeader'
+      responses:
+        '200':
+          description: Routing trace found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouteTraceResponse'
+        '400':
+          description: Missing or invalid tenant header
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Insufficient scope or cross-tenant IDOR access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Routing trace not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  parameters:
+    TenantIdHeader:
+      name: X-Tenant-Id
+      in: header
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$'
+    TenantScopesHeader:
+      name: X-Tenant-Scopes
+      in: header
+      required: true
+      schema:
+        type: string
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+  schemas:
+    ChatMessage:
+      type: object
+      required:
+        - role
+        - content
+      properties:
+        role:
+          type: string
+          enum: [system, user, assistant, tool]
+        content:
+          type: string
+          minLength: 1
+    RoutingConstraints:
+      type: object
+      properties:
+        cost_weight:
+          type: number
+          minimum: 0
+        latency_weight:
+          type: number
+          minimum: 0
+        quality_weight:
+          type: number
+          minimum: 0
+        max_cost_per_1k:
+          type: number
+          minimum: 0
+        max_latency_ms:
+          type: number
+          minimum: 0
+        min_quality_score:
+          type: number
+          minimum: 0
+          maximum: 1
+        min_max_tokens:
+          type: integer
+          minimum: 1
+        require_tools:
+          type: boolean
+        preferred_model:
+          type: string
+    RouteRequest:
+      type: object
+      required:
+        - messages
+      properties:
+        messages:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ChatMessage'
+        dlp_policy:
+          type: string
+          enum: [redact, block, redact_only]
+          default: redact
+        temperature:
+          type: number
+          minimum: 0
+          maximum: 2
+          default: 0.2
+        max_tokens:
+          type: integer
+          minimum: 1
+          maximum: 32768
+          default: 512
+        simulate_upstream_failure:
+          type: boolean
+          default: false
+        routing:
+          $ref: '#/components/schemas/RoutingConstraints'
+    HealthzResponse:
+      type: object
+      required:
+        - status
+        - feature
+        - contract
+        - schema
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        feature:
+          type: string
+          enum: [R20-F10]
+        service:
+          type: string
+        contract:
+          type: string
+          enum: [OWN-04]
+        schema:
+          type: string
+          enum: [contracts.ai.router.openai.v1]
+        standalone_mode:
+          type: boolean
+        circuit_state:
+          type: string
+          enum: [CLOSED, OPEN, HALF_OPEN]
+        timestamp:
+          type: string
+          format: date-time
+    RouteTraceResponse:
+      type: object
+      required:
+        - id
+        - tenant_id
+        - idempotency_key
+        - contract
+        - schema
+        - status
+        - audit_checksum
+        - dlp
+        - cloud_event
+      properties:
+        id:
+          type: string
+        tenant_id:
+          type: string
+        idempotency_key:
+          type: string
+        contract:
+          type: string
+          enum: [OWN-04]
+        schema:
+          type: string
+          enum: [contracts.ai.router.openai.v1]
+        status:
+          type: string
+          enum: [RECEIVED, ROUTED, BLOCKED_DLP, DEGRADED_FALLBACK]
+        audit_checksum:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        replayed:
+          type: boolean
+        dlp:
+          type: object
+        routing:
+          type: object
+          nullable: true
+        completion:
+          type: object
+          nullable: true
+        degraded_fallback:
+          type: object
+          nullable: true
+        cloud_event:
+          type: object
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+            - status
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            status:
+              type: integer
+            details:
+              type: object

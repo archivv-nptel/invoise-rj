@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meridian.invoise-rj.internal/schemas/events/com.meridian.r20.r38_unified_ai_router_dlp_guardrails.v1.json",
+  "title": "R38 Unified AI Router & DLP Guardrails CloudEvent v1",
+  "description": "CloudEvents 1.0 schema for R20-F10 AI routing and DLP guardrail audit events.",
+  "type": "object",
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "datacontenttype",
+    "dataschema",
+    "subject",
+    "time",
+    "tenantid",
+    "auditchecksum",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "const": "/invoise-rj/r20-f10"
+    },
+    "type": {
+      "type": "string",
+      "const": "com.meridian.r20.r38_unified_ai_router_dlp_guardrails.v1"
+    },
+    "datacontenttype": {
+      "type": "string",
+      "const": "application/json"
+    },
+    "dataschema": {
+      "type": "string",
+      "const": "contracts.ai.router.openai.v1"
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "tenantid": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$"
+    },
+    "auditchecksum": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "trace_id",
+        "tenant_id",
+        "status",
+        "contract",
+        "audit_checksum",
+        "dlp_findings_count",
+        "dlp_blocked",
+        "degraded_fallback"
+      ],
+      "properties": {
+        "trace_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 2
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "RECEIVED",
+            "ROUTED",
+            "BLOCKED_DLP",
+            "DEGRADED_FALLBACK"
+          ]
+        },
+        "contract": {
+          "type": "string",
+          "const": "OWN-04"
+        },
+        "audit_checksum": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "selected_model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dlp_findings_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dlp_blocked": {
+          "type": "boolean"
+        },
+        "degraded_fallback": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}
