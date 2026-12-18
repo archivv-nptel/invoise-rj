@@ -142,12 +142,16 @@
         "psr-4": {
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
-            "Database\\Seeders\\": "database/seeders/"
+            "Database\\Seeders\\": "database/seeders/",
+            "Sdk\\V1\\": "sdk/v1/src/"
         },
         "files": [
             "app/Helpers/TranslationHelper.php",
             "app/Helpers/Generic.php",
-            "app/Helpers/ClientPortal.php"
+            "app/Helpers/ClientPortal.php",
+            "sdk/v1/frozen_v1_0_openapi_grpc_typed_client_sdks_schema.php",
+            "sdk/v1/frozen_v1_0_openapi_grpc_typed_client_sdks_adapter.php",
+            "sdk/v1/frozen_v1_0_openapi_grpc_typed_client_sdks_service.php"
         ],
         "classmap": []
     },

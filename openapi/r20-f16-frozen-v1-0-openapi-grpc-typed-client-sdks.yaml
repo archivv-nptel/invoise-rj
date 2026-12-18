@@ -1,0 +1,170 @@
+openapi: 3.1.0
+info:
+  title: Invoise RJ — Frozen v1.0 OpenAPI/gRPC & Typed Client SDKs Gateway (R20-F16)
+  version: 1.0.0
+  description: >
+    Schema-first frozen v1.0 OpenAPI/gRPC gateway and scoped API key grant issuer for Invoise RJ.
+    Enforces Core-Unique (internal.core.v1) contract compatibility, <15ms gateway auth and validation SLA,
+    SES-1 tenant RBAC and cross-tenant IDOR denial, SES-2 deterministic degraded fallback (<500ms),
+    and SES-3 SHA-256 audit checksum chaining with CloudEvents 1.0 emission.
+  x-feature-id: R20-F16
+  x-contract-id: Core-Unique
+  x-contract-schema: internal.core.v1
+  x-grpc-package: invoise_rj.sdk.v1
+  x-cloudevent-type: com.meridian.r20.frozen_v1_0_openapi_grpc_typed_client_sdks.v1
+  x-cloudevent-source: /invoise-rj/r20-f16
+
+servers:
+  - url: /api/v2/invoise_rj/frozen-v1-0-openapi-grpc-typed-client-sdks
+    description: Frozen v1.0 SDK Gateway Base Path
+
+paths:
+  /healthz:
+    get:
+      operationId: healthz
+      summary: Gateway liveness, frozen v1.0 SDK manifest, and adapter circuit status
+      responses:
+        '200':
+          description: Gateway is operational or in deterministic degraded state
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                  - service
+                  - feature_id
+                  - frozen_version
+                  - contract
+                  - adapter
+                  - sdk_manifest
+                  - sla
+                  - timestamp
+                properties:
+                  status:
+                    type: string
+                    enum: [ok, degraded]
+                  service:
+                    type: string
+                  feature_id:
+                    type: string
+                    const: R20-F16
+                  frozen_version:
+                    type: string
+                    const: 1.0.0
+                  contract:
+                    type: object
+                  adapter:
+                    type: object
+                  sdk_manifest:
+                    type: object
+                  sla:
+                    type: object
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  /grants:
+    post:
+      operationId: issueApiKeyGrant
+      summary: Issue a scoped API key grant with frozen v1.0 compatibility verification
+      parameters:
+        - name: X-Tenant-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$'
+        - name: X-Tenant-Scopes
+          in: header
+          required: true
+          description: Must include r20:f16:execute
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-zA-Z0-9][a-zA-Z0-9._:-]{3,127}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - client_name
+                - scopes
+              properties:
+                client_name:
+                  type: string
+                  minLength: 2
+                  maxLength: 128
+                scopes:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+                ttl_seconds:
+                  type: integer
+                  minimum: 60
+                  maximum: 31536000
+                sdk_languages:
+                  type: array
+                  items:
+                    type: string
+                    enum: [typescript, python, go, php]
+                registry_url:
+                  type: string
+                  format: uri
+                candidate_contract:
+                  type: object
+                  description: Optional candidate contract snapshot verified against frozen v1.0 baseline
+                force_degraded:
+                  type: boolean
+      responses:
+        '201':
+          description: API key grant issued (plaintext key returned once)
+        '200':
+          description: Idempotent replay of an existing grant
+        '401':
+          description: Missing tenant header
+        '403':
+          description: Invalid tenant header, insufficient scope, or SSRF/CRLF violation
+        '409':
+          description: Idempotency-Key conflict with different payload
+        '422':
+          description: Validation error or frozen v1.0 breaking contract change detected
+
+  /{id}:
+    get:
+      operationId: getApiKeyGrantById
+      summary: Retrieve an issued API key grant record by ID (tenant-scoped)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-zA-Z0-9._-]+$'
+        - name: X-Tenant-Id
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: X-Tenant-Scopes
+          in: header
+          required: true
+          description: Must include r20:f16:read
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Grant metadata, SDK manifest, compatibility report, and audit checksum
+        '401':
+          description: Missing tenant header
+        '403':
+          description: Cross-tenant IDOR denial, invalid tenant ID, or insufficient scope
+        '404':
+          description: Grant not found

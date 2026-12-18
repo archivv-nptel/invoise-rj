@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meridian.example/schemas/internal.core.v1/com.meridian.r20.frozen_v1_0_openapi_grpc_typed_client_sdks.v1.json",
+  "title": "Frozen v1.0 OpenAPI/gRPC & Typed Client SDKs Event v1 (Core-Unique)",
+  "description": "CloudEvents 1.0 event envelope for Invoise RJ R20-F16 frozen v1.0 SDK gateway and API key grants.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "datacontenttype",
+    "dataschema",
+    "subject",
+    "time",
+    "tenantid",
+    "idempotencykey",
+    "contractid",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 4,
+      "maxLength": 128
+    },
+    "source": {
+      "type": "string",
+      "const": "/invoise-rj/r20-f16"
+    },
+    "type": {
+      "type": "string",
+      "const": "com.meridian.r20.frozen_v1_0_openapi_grpc_typed_client_sdks.v1"
+    },
+    "datacontenttype": {
+      "type": "string",
+      "const": "application/json"
+    },
+    "dataschema": {
+      "type": "string",
+      "const": "internal.core.v1"
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "tenantid": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$"
+    },
+    "idempotencykey": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{3,127}$"
+    },
+    "contractid": {
+      "type": "string",
+      "const": "Core-Unique"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "grant_id",
+        "client_name",
+        "key_prefix",
+        "scopes",
+        "expires_at",
+        "frozen_version",
+        "contract_fingerprint"
+      ],
+      "properties": {
+        "grant_id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128
+        },
+        "client_name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128
+        },
+        "key_prefix": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64
+        },
+        "scopes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "frozen_version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "contract_fingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}
