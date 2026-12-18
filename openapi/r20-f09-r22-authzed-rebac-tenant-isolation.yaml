@@ -1,0 +1,360 @@
+openapi: 3.1.0
+info:
+  title: R22 Authzed ReBAC & Tenant Isolation API (R20-F09)
+  version: 1.0.0
+  description: >
+    Tenant-isolated Authzed/Zanzibar ReBAC permission evaluator, adaptive token-bucket rate limiter,
+    sliding-window circuit breaker (5 failures / 30s), transactional outbox replay engine,
+    99.95% availability SLA metrics, deterministic <500ms degraded fallback, and SHA-256 audit checksum chain.
+  x-feature-id: R20-F09
+  x-contract-id: OWN-19
+  x-contract-package: contracts.auth.rebac.grpc.v1
+  x-cloudevents-type: com.meridian.r20.r22_authzed_rebac_tenant_isolation.v1
+  x-cloudevents-source: /invoise-rj/r20-f09
+servers:
+  - url: /api/v2/invoise_rj/r22-authzed-rebac-tenant-isolation
+    description: R20-F09 ReBAC & Tenant Isolation v2 API
+paths:
+  /healthz:
+    get:
+      operationId: r20F09Healthz
+      summary: Service health, circuit breaker state, and 99.95% SLA metrics
+      responses:
+        '200':
+          description: Service healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthzResponse'
+  /check:
+    post:
+      operationId: r20F09CheckPermission
+      summary: Evaluate a tenant-scoped ReBAC permission tuple with idempotency and audit chaining
+      parameters:
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/TenantScopesHeader'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RebacCheckRequest'
+      responses:
+        '201':
+          description: Permission evaluated (or degraded fallback completed in <500ms)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RebacCheckResponse'
+        '200':
+          description: Idempotent replay of an earlier evaluation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RebacCheckResponse'
+        '403':
+          description: Cross-tenant isolation violation or insufficient RBAC scope ([SES-1])
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Idempotency-Key reused with a different payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Invalid headers or request payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Adaptive token-bucket rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /outbox/replay:
+    post:
+      operationId: r20F09ReplayOutbox
+      summary: Replay pending transactional outbox CloudEvents for the caller tenant
+      parameters:
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/TenantScopesHeader'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                limit:
+                  type: integer
+                  minimum: 1
+                  maximum: 200
+                  default: 50
+      responses:
+        '200':
+          description: Outbox replay summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutboxReplayResponse'
+        '403':
+          description: Insufficient RBAC scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Invalid or missing tenant header
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /{id}:
+    get:
+      operationId: r20F09GetIncidentById
+      summary: Retrieve an evaluated reliability incident by ID with cross-tenant IDOR protection
+      parameters:
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/TenantScopesHeader'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-zA-Z0-9._-]+$'
+      responses:
+        '200':
+          description: Incident retrieved for owning tenant
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentResponse'
+        '403':
+          description: Cross-tenant IDOR attempt or insufficient scope ([SES-1])
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Incident not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Invalid or missing tenant header
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  parameters:
+    TenantIdHeader:
+      name: X-Tenant-Id
+      in: header
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$'
+    TenantScopesHeader:
+      name: X-Tenant-Scopes
+      in: header
+      required: true
+      schema:
+        type: string
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+  schemas:
+    IncidentState:
+      type: string
+      enum:
+        - RECEIVED
+        - EVALUATED
+        - REPLAYED
+        - DEGRADED_FALLBACK
+        - DENIED
+    RebacCheckRequest:
+      type: object
+      properties:
+        subject:
+          type: string
+          example: tenant:acme/user:u-42
+        relation:
+          type: string
+          example: viewer
+        object:
+          type: string
+          example: tenant:acme/invoice:inv-1001
+        tuple:
+          type: string
+          example: tenant:acme/user:u-42#viewer@tenant:acme/invoice:inv-1001
+        context:
+          type: object
+          additionalProperties: true
+        consistency_token:
+          type: string
+          maxLength: 128
+        simulate_upstream_failure:
+          type: boolean
+          default: false
+    RebacCheckResponse:
+      type: object
+      required:
+        - id
+        - tenant_id
+        - idempotency_key
+        - status
+        - audit_checksum
+        - degraded
+        - latency_ms
+        - decision
+        - cloudevent
+      properties:
+        http_status:
+          type: integer
+        idempotent_replay:
+          type: boolean
+        id:
+          type: string
+        tenant_id:
+          type: string
+        idempotency_key:
+          type: string
+        status:
+          $ref: '#/components/schemas/IncidentState'
+        audit_checksum:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        degraded:
+          type: boolean
+        latency_ms:
+          type: number
+        decision:
+          type: object
+          additionalProperties: true
+        cloudevent:
+          type: object
+          additionalProperties: true
+    OutboxReplayResponse:
+      type: object
+      required:
+        - tenant_id
+        - replayed_count
+        - failed_count
+        - skipped_count
+        - replayed_ids
+        - status
+        - contract
+      properties:
+        tenant_id:
+          type: string
+        replayed_count:
+          type: integer
+        failed_count:
+          type: integer
+        skipped_count:
+          type: integer
+        replayed_ids:
+          type: array
+          items:
+            type: string
+        failed_ids:
+          type: array
+          items:
+            type: string
+        status:
+          $ref: '#/components/schemas/IncidentState'
+        contract:
+          type: string
+          const: OWN-19
+    IncidentResponse:
+      type: object
+      required:
+        - id
+        - tenant_id
+        - idempotency_key
+        - status
+        - audit_checksum
+      properties:
+        id:
+          type: string
+        tenant_id:
+          type: string
+        idempotency_key:
+          type: string
+        status:
+          $ref: '#/components/schemas/IncidentState'
+        audit_checksum:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        degraded:
+          type: boolean
+        decision:
+          type: object
+          additionalProperties: true
+        cloudevent:
+          type: object
+          additionalProperties: true
+    HealthzResponse:
+      type: object
+      required:
+        - status
+        - feature
+        - contract
+        - contract_package
+        - circuit_breaker
+        - sla
+      properties:
+        status:
+          type: string
+          const: ok
+        feature:
+          type: string
+          const: R20-F09
+        contract:
+          type: string
+          const: OWN-19
+        contract_package:
+          type: string
+          const: contracts.auth.rebac.grpc.v1
+        standalone_mode:
+          type: boolean
+        outbox_pending:
+          type: integer
+        circuit_breaker:
+          type: object
+          additionalProperties: true
+        sla:
+          type: object
+          additionalProperties: true
+        timestamp:
+          type: string
+          format: date-time
+    ErrorResponse:
+      type: object
+      required:
+        - error_code
+        - message
+        - contract
+      properties:
+        error_code:
+          type: string
+        message:
+          type: string
+        context:
+          type: object
+          additionalProperties: true
+        contract:
+          type: string
+          const: OWN-19
