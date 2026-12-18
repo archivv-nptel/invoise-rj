@@ -142,12 +142,16 @@
         "psr-4": {
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
-            "Database\\Seeders\\": "database/seeders/"
+            "Database\\Seeders\\": "database/seeders/",
+            "Db\\Storage\\": "db/storage/src/"
         },
         "files": [
             "app/Helpers/TranslationHelper.php",
             "app/Helpers/Generic.php",
-            "app/Helpers/ClientPortal.php"
+            "app/Helpers/ClientPortal.php",
+            "db/storage/postgres_object_store_partitioning_backup_schema.php",
+            "db/storage/postgres_object_store_partitioning_backup_adapter.php",
+            "db/storage/postgres_object_store_partitioning_backup_service.php"
         ],
         "classmap": []
     },

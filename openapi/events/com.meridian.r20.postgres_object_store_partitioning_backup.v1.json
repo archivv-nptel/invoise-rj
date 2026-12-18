@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meridian.example/schemas/events/com.meridian.r20.postgres_object_store_partitioning_backup.v1.json",
+  "title": "R20-F17 Postgres/Object-Store Partitioning & Backup CloudEvent v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "datacontenttype",
+    "dataschema",
+    "subject",
+    "time",
+    "tenantid",
+    "idempotencykey",
+    "contractid",
+    "datachecksum",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 4,
+      "maxLength": 128
+    },
+    "source": {
+      "type": "string",
+      "const": "/invoise-rj/r20-f17"
+    },
+    "type": {
+      "type": "string",
+      "const": "com.meridian.r20.postgres_object_store_partitioning_backup.v1"
+    },
+    "datacontenttype": {
+      "type": "string",
+      "const": "application/json"
+    },
+    "dataschema": {
+      "type": "string",
+      "const": "internal.core.v1"
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "tenantid": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$"
+    },
+    "idempotencykey": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{3,127}$"
+    },
+    "contractid": {
+      "type": "string",
+      "const": "Core-Unique"
+    },
+    "datachecksum": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "plan_id",
+        "table_name",
+        "tenant_bucket",
+        "partition_count",
+        "manifest_id",
+        "manifest_checksum",
+        "pitr_retention_days",
+        "sla_p95_ms",
+        "sla_met"
+      ],
+      "properties": {
+        "plan_id": {
+          "type": "string"
+        },
+        "table_name": {
+          "type": "string"
+        },
+        "tenant_bucket": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "partition_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "manifest_id": {
+          "type": "string"
+        },
+        "manifest_checksum": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "pitr_retention_days": {
+          "type": "integer",
+          "minimum": 7,
+          "maximum": 3650
+        },
+        "sla_p95_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "sla_met": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}
