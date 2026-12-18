@@ -1,0 +1,336 @@
+openapi: 3.1.0
+info:
+  title: R20-F17 Postgres/Object-Store Partitioning & Backup API
+  version: 1.0.0
+  description: >
+    Core-Unique (internal.core.v1) API for deterministic tenant-hash + monthly time-range
+    PostgreSQL partition planning, pruning plan generation, <90ms P95 50M-row indexed read
+    SLA verification, and SHA-256 verified object-store PITR backup manifests.
+  x-feature-id: R20-F17
+  x-contract-id: Core-Unique
+  x-contract-schema: internal.core.v1
+servers:
+  - url: /api/v2/invoise_rj/postgres-object-store-partitioning-backup
+paths:
+  /healthz:
+    get:
+      operationId: r20F17Healthz
+      summary: Health and SLA readiness probe
+      responses:
+        '200':
+          description: Service health status and Core-Unique contract metadata
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                  - service
+                  - feature_id
+                  - contract
+                  - adapter
+                  - sla
+                  - timestamp
+                properties:
+                  status:
+                    type: string
+                    enum: [ok, degraded]
+                  service:
+                    type: string
+                  feature_id:
+                    type: string
+                    const: R20-F17
+                  contract:
+                    type: object
+                  adapter:
+                    type: object
+                  sla:
+                    type: object
+                  timestamp:
+                    type: string
+                    format: date-time
+  /partitions:
+    post:
+      operationId: r20F17PlanPartitionAndBackup
+      summary: Plan deterministic tenant-hash + monthly partitions and verified object-store backup manifest
+      parameters:
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/TenantScopesHeader'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartitionBackupPlanRequest'
+      responses:
+        '201':
+          description: Partition plan and backup manifest created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartitionBackupPlanResponse'
+        '200':
+          description: Idempotent replay of an existing partition plan and backup manifest
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartitionBackupPlanResponse'
+        '401':
+          description: Missing tenant header
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (invalid tenant, insufficient scope, or SSRF/security violation)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Idempotency-Key reused with conflicting payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error or backup chunk SHA-256 checksum mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /{id}:
+    get:
+      operationId: r20F17GetPartitionPlanById
+      summary: Retrieve a persisted partition plan and object-store backup manifest by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-zA-Z0-9._-]+$'
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/TenantScopesHeader'
+      responses:
+        '200':
+          description: Partition catalog record returned for owning tenant
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - http_status
+                  - plan
+                properties:
+                  http_status:
+                    type: integer
+                    const: 200
+                  plan:
+                    $ref: '#/components/schemas/PublicPartitionPlanRecord'
+        '401':
+          description: Missing tenant header
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Cross-tenant IDOR denied or insufficient scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Partition catalog record not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  parameters:
+    TenantIdHeader:
+      name: X-Tenant-Id
+      in: header
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$'
+    TenantScopesHeader:
+      name: X-Tenant-Scopes
+      in: header
+      required: true
+      description: Comma- or space-separated RBAC scopes (r20:f17:read, r20:f17:execute)
+      schema:
+        type: string
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-zA-Z0-9][a-zA-Z0-9._:-]{3,127}$'
+  schemas:
+    PartitionBackupPlanRequest:
+      type: object
+      required:
+        - table_name
+        - range_start
+        - range_end
+      properties:
+        table_name:
+          type: string
+          pattern: '^[a-z][a-z0-9_]{1,62}$'
+        range_start:
+          type: string
+          pattern: '^\d{4}-\d{2}(?:-\d{2})?$'
+        range_end:
+          type: string
+          pattern: '^\d{4}-\d{2}(?:-\d{2})?$'
+        bucket_count:
+          type: integer
+          minimum: 4
+          maximum: 256
+          default: 32
+        hash_algorithm:
+          type: string
+          enum: [sha256, crc32]
+          default: sha256
+        estimated_total_rows:
+          type: integer
+          minimum: 1
+          maximum: 5000000000
+          default: 50000000
+        bucket_uri:
+          type: string
+          example: s3://meridian-invoise-rj-backups/r20-f17
+        storage_class:
+          type: string
+          enum: [STANDARD, STANDARD_IA, GLACIER_IR]
+          default: STANDARD_IA
+        pitr_retention_days:
+          type: integer
+          minimum: 7
+          maximum: 3650
+          default: 35
+        pitr_target_timestamp:
+          type: string
+          format: date-time
+        chunks:
+          type: array
+          items:
+            type: object
+            required:
+              - sha256
+            properties:
+              chunk_id:
+                type: string
+              object_key:
+                type: string
+              size_bytes:
+                type: integer
+                minimum: 1
+              sha256:
+                type: string
+                pattern: '^[a-f0-9]{64}$'
+              payload_sample:
+                type: string
+        endpoint_url:
+          type: string
+          format: uri
+        force_degraded:
+          type: boolean
+          default: false
+        simulate_failure:
+          type: boolean
+          default: false
+    PartitionBackupPlanResponse:
+      type: object
+      required:
+        - http_status
+        - replayed
+        - degraded
+        - latency_ms
+        - degraded_sla_met
+        - plan
+      properties:
+        http_status:
+          type: integer
+        replayed:
+          type: boolean
+        degraded:
+          type: boolean
+        fallback_mode:
+          type: [string, 'null']
+        latency_ms:
+          type: number
+        degraded_sla_met:
+          type: boolean
+        plan:
+          $ref: '#/components/schemas/PublicPartitionPlanRecord'
+    PublicPartitionPlanRecord:
+      type: object
+      required:
+        - id
+        - tenant_id
+        - idempotency_key
+        - status
+        - degraded
+        - audit_checksum
+        - previous_checksum
+        - cloudevent_valid
+        - partition_plan
+        - backup_manifest
+        - manifest_verification
+        - cloudevent
+        - sync
+      properties:
+        id:
+          type: string
+        tenant_id:
+          type: string
+        idempotency_key:
+          type: string
+        status:
+          type: string
+        degraded:
+          type: boolean
+        audit_checksum:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        previous_checksum:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        cloudevent_valid:
+          type: boolean
+        partition_plan:
+          type: object
+        backup_manifest:
+          type: object
+        manifest_verification:
+          type: object
+        cloudevent:
+          type: object
+        sync:
+          type: object
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+            - status
+            - details
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            status:
+              type: integer
+            details:
+              type: object
