@@ -1,0 +1,298 @@
+openapi: 3.0.3
+info:
+  title: Invoise RJ - Automated Contract, Load & Regression CI Suite (R20-F15)
+  version: 1.0.0
+  description: >
+    Core-Unique (internal.core.v1) CI quality gate API providing hermetic fixture execution,
+    property-based cross-tenant IDOR fuzzing, Pact/OpenAPI schema drift detection,
+    < 480s runtime SLA budget validation, SHA-256 audit checksum chaining, and CloudEvents 1.0 emission.
+servers:
+  - url: /api/v2/invoise_rj/automated-contract-load-regression-ci-suite
+paths:
+  /healthz:
+    get:
+      operationId: r20F15Healthz
+      summary: Health check for Automated Contract, Load & Regression CI Suite
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                  - service
+                  - feature
+                  - contract
+                  - schema
+                  - runtime_sla_budget_seconds
+                  - timestamp
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: automated-contract-load-regression-ci-suite
+                  feature:
+                    type: string
+                    example: R20-F15
+                  contract:
+                    type: string
+                    example: Core-Unique
+                  schema:
+                    type: string
+                    example: internal.core.v1
+                  mode:
+                    type: string
+                    enum: [standalone, broker]
+                  runtime_sla_budget_seconds:
+                    type: number
+                    example: 480
+                  timestamp:
+                    type: string
+                    format: date-time
+  /run:
+    post:
+      operationId: r20F15RunQualityGate
+      summary: Execute hermetic CI quality gate, schema drift detection, IDOR fuzzing, and runtime SLA validation
+      parameters:
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/TenantScopesHeader'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CiQualityRunRequest'
+      responses:
+        '201':
+          description: Quality gate snapshot created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CiQualityRunResponse'
+        '200':
+          description: Idempotent replay of existing quality gate snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CiQualityRunResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '409':
+          $ref: '#/components/responses/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ErrorResponse'
+  /{id}:
+    get:
+      operationId: r20F15GetSnapshotById
+      summary: Retrieve CI quality snapshot by ID with tenant ownership enforcement
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9._:-]+$'
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/TenantScopesHeader'
+      responses:
+        '200':
+          description: Quality gate snapshot retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CiQualitySnapshotRecord'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+components:
+  parameters:
+    TenantIdHeader:
+      name: X-Tenant-Id
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 2
+        maxLength: 64
+    TenantScopesHeader:
+      name: X-Tenant-Scopes
+      in: header
+      required: true
+      schema:
+        type: string
+        example: 'r20:f15:execute,r20:f15:read'
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+  responses:
+    ErrorResponse:
+      description: Structured domain error response
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: object
+                required: [code, message, status]
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+                  status:
+                    type: integer
+                  details:
+                    type: object
+                    additionalProperties: true
+  schemas:
+    CiQualityRunRequest:
+      type: object
+      required:
+        - suite_name
+        - fixtures
+      properties:
+        suite_name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        git_sha:
+          type: string
+          maxLength: 64
+        fixtures:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required:
+              - name
+              - duration_seconds
+            properties:
+              name:
+                type: string
+              kind:
+                type: string
+                enum: [contract, load, regression, security]
+              duration_seconds:
+                type: number
+                minimum: 0
+              passed:
+                type: boolean
+        baseline_schema:
+          type: object
+          additionalProperties: true
+        candidate_schema:
+          type: object
+          additionalProperties: true
+        idor_fuzz_config:
+          type: object
+          properties:
+            target_tenants:
+              type: array
+              items:
+                type: string
+            vector_count:
+              type: integer
+              minimum: 4
+              maximum: 64
+            seed:
+              type: string
+        observed_runtime_seconds:
+          type: number
+          minimum: 0
+        runtime_sla_budget_seconds:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 480
+    CiQualityRunResponse:
+      type: object
+      required:
+        - http_status
+        - replayed
+        - id
+        - tenant_id
+        - idempotency_key
+        - status
+        - audit_checksum
+        - result
+        - cloudevent
+      properties:
+        http_status:
+          type: integer
+        replayed:
+          type: boolean
+        id:
+          type: string
+        tenant_id:
+          type: string
+        idempotency_key:
+          type: string
+        status:
+          type: string
+          enum: [passed, failed, degraded]
+        audit_checksum:
+          type: string
+          minLength: 64
+          maxLength: 64
+        previous_checksum:
+          type: string
+          minLength: 64
+          maxLength: 64
+        processing_ms:
+          type: number
+        result:
+          type: object
+          additionalProperties: true
+        cloudevent:
+          type: object
+          additionalProperties: true
+    CiQualitySnapshotRecord:
+      type: object
+      required:
+        - id
+        - tenant_id
+        - idempotency_key
+        - status
+        - audit_checksum
+        - result
+        - cloudevent
+      properties:
+        id:
+          type: string
+        tenant_id:
+          type: string
+        idempotency_key:
+          type: string
+        status:
+          type: string
+          enum: [passed, failed, degraded]
+        audit_checksum:
+          type: string
+          minLength: 64
+          maxLength: 64
+        previous_checksum:
+          type: string
+          minLength: 64
+          maxLength: 64
+        result:
+          type: object
+          additionalProperties: true
+        cloudevent:
+          type: object
+          additionalProperties: true

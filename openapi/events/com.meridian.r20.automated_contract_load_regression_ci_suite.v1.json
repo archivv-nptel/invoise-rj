@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meridian.invoise-rj.internal/events/com.meridian.r20.automated_contract_load_regression_ci_suite.v1.json",
+  "title": "R20-F15 Automated Contract, Load & Regression CI Suite CloudEvent v1",
+  "type": "object",
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "datacontenttype",
+    "subject",
+    "time",
+    "contractid",
+    "contractschema",
+    "tenantid",
+    "auditchecksum",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "source": {
+      "type": "string",
+      "const": "/invoise-rj/r20-f15"
+    },
+    "type": {
+      "type": "string",
+      "const": "com.meridian.r20.automated_contract_load_regression_ci_suite.v1"
+    },
+    "datacontenttype": {
+      "type": "string",
+      "const": "application/json"
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "contractid": {
+      "type": "string",
+      "const": "Core-Unique"
+    },
+    "contractschema": {
+      "type": "string",
+      "const": "internal.core.v1"
+    },
+    "tenantid": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 64
+    },
+    "auditchecksum": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "contract_id",
+        "contract_schema",
+        "suite_name",
+        "git_sha",
+        "gate_passed",
+        "degraded",
+        "hermetic_fixtures",
+        "schema_drift",
+        "idor_fuzz",
+        "runtime_sla",
+        "delivery"
+      ],
+      "properties": {
+        "contract_id": {
+          "type": "string",
+          "const": "Core-Unique"
+        },
+        "contract_schema": {
+          "type": "string",
+          "const": "internal.core.v1"
+        },
+        "suite_name": {
+          "type": "string"
+        },
+        "git_sha": {
+          "type": "string"
+        },
+        "gate_passed": {
+          "type": "boolean"
+        },
+        "degraded": {
+          "type": "boolean"
+        },
+        "fallback_reason": {
+          "type": ["string", "null"]
+        },
+        "hermetic_fixtures": {
+          "type": "object"
+        },
+        "schema_drift": {
+          "type": "object"
+        },
+        "idor_fuzz": {
+          "type": "object"
+        },
+        "runtime_sla": {
+          "type": "object"
+        },
+        "delivery": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}
