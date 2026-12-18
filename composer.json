@@ -142,12 +142,16 @@
         "psr-4": {
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
-            "Database\\Seeders\\": "database/seeders/"
+            "Database\\Seeders\\": "database/seeders/",
+            "Search\\Meili\\": "search/meili/src/"
         },
         "files": [
             "app/Helpers/TranslationHelper.php",
             "app/Helpers/Generic.php",
-            "app/Helpers/ClientPortal.php"
+            "app/Helpers/ClientPortal.php",
+            "search/meili/r24_hybrid_lexical_vector_search_adapter_schema.php",
+            "search/meili/r24_hybrid_lexical_vector_search_adapter_adapter.php",
+            "search/meili/r24_hybrid_lexical_vector_search_adapter_service.php"
         ],
         "classmap": []
     },
