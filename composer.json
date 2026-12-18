@@ -142,12 +142,16 @@
         "psr-4": {
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
-            "Database\\Seeders\\": "database/seeders/"
+            "Database\\Seeders\\": "database/seeders/",
+            "Core\\Accounting\\": "core/accounting/src/"
         },
         "files": [
             "app/Helpers/TranslationHelper.php",
             "app/Helpers/Generic.php",
-            "app/Helpers/ClientPortal.php"
+            "app/Helpers/ClientPortal.php",
+            "core/accounting/accounting_sync_xero_quickbooks_tally_schema.php",
+            "core/accounting/accounting_sync_xero_quickbooks_tally_adapter.php",
+            "core/accounting/accounting_sync_xero_quickbooks_tally_service.php"
         ],
         "classmap": []
     },

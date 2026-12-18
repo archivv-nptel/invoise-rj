@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meridian.example/schemas/events/com.meridian.r20.accounting_sync_xero_quickbooks_tally.v1.json",
+  "title": "Meridian R20-F08 Accounting Sync CloudEvent v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "datacontenttype",
+    "subject",
+    "time",
+    "tenantid",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "const": "/invoise-rj/r20-f08"
+    },
+    "type": {
+      "type": "string",
+      "const": "com.meridian.r20.accounting_sync_xero_quickbooks_tally.v1"
+    },
+    "datacontenttype": {
+      "type": "string",
+      "const": "application/json"
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "tenantid": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "state_id",
+        "status",
+        "audit_checksum"
+      ],
+      "properties": {
+        "state_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "from_status": {
+          "type": "string",
+          "enum": [
+            "RECEIVED",
+            "ISOLATE_READY",
+            "SYNCING",
+            "SYNCED",
+            "DEGRADED_FALLBACK",
+            "FAILED"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "RECEIVED",
+            "ISOLATE_READY",
+            "SYNCING",
+            "SYNCED",
+            "DEGRADED_FALLBACK",
+            "FAILED"
+          ]
+        },
+        "provider": {
+          "type": "string",
+          "enum": [
+            "xero",
+            "quickbooks",
+            "tally"
+          ]
+        },
+        "lens_version": {
+          "type": "string",
+          "enum": [
+            "xero.v2",
+            "quickbooks.v3",
+            "tally.xml.v1"
+          ]
+        },
+        "previous_checksum": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "audit_checksum": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "correlation_id": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}

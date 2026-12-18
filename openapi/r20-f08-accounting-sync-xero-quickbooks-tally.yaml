@@ -1,0 +1,375 @@
+openapi: 3.1.0
+info:
+  title: Invoise RJ - Accounting Sync (Xero/QuickBooks/Tally) API
+  version: 1.0.0
+  description: >-
+    Feature R20-F08 Accounting Sync API providing capability-restricted isolate
+    execution, versioned ABI lenses (xero.v2, quickbooks.v3, tally.xml.v1),
+    SHA-256 tamper-evident audit checksum chaining, SES-1 RBAC/tenant isolation,
+    and SES-2 deterministic degraded fallback (<500ms).
+servers:
+  - url: /api/v2/invoise_rj/accounting-sync-xero-quickbooks-tally
+    description: R20-F08 Accounting Sync v2 base path
+paths:
+  /healthz:
+    get:
+      operationId: accountingSyncHealthz
+      summary: Service health and isolate pool status
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthzResponse'
+  /execute:
+    post:
+      operationId: accountingSyncExecute
+      summary: Execute an idempotent accounting sync inside a capability-restricted isolate
+      parameters:
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/TenantScopesHeader'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecuteRequest'
+      responses:
+        '201':
+          description: Accounting sync created and executed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecuteResponse'
+        '200':
+          description: Idempotent replay of an existing sync record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecuteResponse'
+        '400':
+          description: Missing or invalid tenant ID or idempotency key
+        '403':
+          description: Insufficient scope (r20:f08:execute required)
+        '409':
+          description: Idempotency key reused with a conflicting payload
+        '422':
+          description: Validation error
+  /{id}:
+    get:
+      operationId: accountingSyncGetById
+      summary: Retrieve an accounting sync state record by ID
+      parameters:
+        - $ref: '#/components/parameters/StateIdPath'
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/TenantScopesHeader'
+      responses:
+        '200':
+          description: Accounting sync state record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StateEnvelope'
+        '400':
+          description: Missing or invalid tenant ID
+        '403':
+          description: Insufficient scope or cross-tenant IDOR denial
+        '404':
+          description: State record not found
+  /{id}/stream:
+    get:
+      operationId: accountingSyncStreamProgress
+      summary: Retrieve deterministic execution progress frames for an accounting sync record
+      parameters:
+        - $ref: '#/components/parameters/StateIdPath'
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/TenantScopesHeader'
+      responses:
+        '200':
+          description: Progress stream frames and completion percentage
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StreamProgressEnvelope'
+        '403':
+          description: Insufficient scope or cross-tenant IDOR denial
+        '404':
+          description: State record not found
+  /{id}/transition:
+    post:
+      operationId: accountingSyncTransition
+      summary: Transition an accounting sync record to a valid next state with SHA-256 checksum chaining
+      parameters:
+        - $ref: '#/components/parameters/StateIdPath'
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/TenantScopesHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+      responses:
+        '200':
+          description: State transitioned and audit checksum chained
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StateEnvelope'
+        '403':
+          description: Insufficient scope or cross-tenant IDOR denial
+        '404':
+          description: State record not found
+        '422':
+          description: Invalid state transition
+components:
+  parameters:
+    StateIdPath:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    TenantIdHeader:
+      name: X-Tenant-Id
+      in: header
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$'
+    TenantScopesHeader:
+      name: X-Tenant-Scopes
+      in: header
+      required: true
+      description: Comma- or space-separated scopes (r20:f08:read, r20:f08:execute)
+      schema:
+        type: string
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-zA-Z0-9._:-]{1,128}$'
+    CorrelationIdHeader:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 128
+  schemas:
+    HealthzResponse:
+      type: object
+      required:
+        - status
+        - feature
+        - standalone_mode
+        - supported_providers
+        - abi_lenses
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        feature:
+          type: string
+          const: R20-F08
+        service:
+          type: string
+        standalone_mode:
+          type: boolean
+        supported_providers:
+          type: array
+          items:
+            type: string
+            enum: [xero, quickbooks, tally]
+        abi_lenses:
+          type: object
+          additionalProperties:
+            type: string
+        timestamp:
+          type: string
+          format: date-time
+    LineItem:
+      type: object
+      required:
+        - description
+        - account_code
+        - quantity
+        - unit_amount
+      properties:
+        description:
+          type: string
+        account_code:
+          type: string
+        quantity:
+          type: number
+          exclusiveMinimum: 0
+        unit_amount:
+          type: number
+          minimum: 0
+        tax_rate:
+          type: number
+          minimum: 0
+          maximum: 100
+    ExecuteRequest:
+      type: object
+      required:
+        - provider
+        - invoice_number
+        - currency
+        - customer_name
+        - lines
+      properties:
+        provider:
+          type: string
+          enum: [xero, quickbooks, tally]
+        lens_version:
+          type: string
+          enum: [xero.v2, quickbooks.v3, tally.xml.v1]
+        invoice_number:
+          type: string
+        issue_date:
+          type: string
+          format: date
+        due_date:
+          type: string
+          format: date
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+        customer_name:
+          type: string
+        lines:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/LineItem'
+        correlation_id:
+          type: string
+        simulate_sidecar_failure:
+          type: boolean
+        simulate_isolate_crash:
+          type: boolean
+        simulate_cpu_ms:
+          type: number
+        simulate_memory_bytes:
+          type: integer
+    TransitionRequest:
+      type: object
+      required:
+        - target_status
+      properties:
+        target_status:
+          type: string
+          enum:
+            - RECEIVED
+            - ISOLATE_READY
+            - SYNCING
+            - SYNCED
+            - DEGRADED_FALLBACK
+            - FAILED
+        reason:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+    SyncState:
+      type: object
+      required:
+        - id
+        - tenant_id
+        - idempotency_key
+        - status
+        - audit_checksum
+        - payload
+      properties:
+        id:
+          type: string
+        tenant_id:
+          type: string
+        idempotency_key:
+          type: string
+        status:
+          type: string
+          enum:
+            - RECEIVED
+            - ISOLATE_READY
+            - SYNCING
+            - SYNCED
+            - DEGRADED_FALLBACK
+            - FAILED
+        audit_checksum:
+          type: string
+          minLength: 64
+          maxLength: 64
+        previous_checksum:
+          type: string
+          minLength: 64
+          maxLength: 64
+        payload:
+          type: object
+          additionalProperties: true
+    ExecuteResponse:
+      type: object
+      required:
+        - replayed
+        - data
+      properties:
+        replayed:
+          type: boolean
+        data:
+          $ref: '#/components/schemas/SyncState'
+    StateEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: '#/components/schemas/SyncState'
+    StreamProgressEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: object
+          required:
+            - id
+            - tenant_id
+            - status
+            - progress_percent
+            - completed
+            - audit_checksum
+            - events
+          properties:
+            id:
+              type: string
+            tenant_id:
+              type: string
+            status:
+              type: string
+            progress_percent:
+              type: integer
+              minimum: 0
+              maximum: 100
+            completed:
+              type: boolean
+            audit_checksum:
+              type: string
+            events:
+              type: array
+              items:
+                type: object
+                required: [stage, progress_percent, message]
+                properties:
+                  stage:
+                    type: string
+                  progress_percent:
+                    type: integer
+                  message:
+                    type: string
