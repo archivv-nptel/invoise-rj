@@ -1,0 +1,69 @@
+syntax = "proto3";
+
+package invoise_rj.sdk.v1;
+
+option php_namespace = "InvoiseRj\\Sdk\\V1";
+option go_package = "github.com/archivv-nptel/invoise-rj/gen/sdk/v1;sdkv1";
+
+// R20-F16 Frozen v1.0 OpenAPI/gRPC & Typed Client SDKs Gateway Service.
+// Contract ID: Core-Unique | Schema: internal.core.v1 | Auth/Validation SLA: <15ms P99.
+service FrozenGatewayService {
+  rpc Healthz(HealthzRequest) returns (HealthzResponse);
+  rpc IssueApiKeyGrant(IssueApiKeyGrantRequest) returns (IssueApiKeyGrantResponse);
+  rpc GetApiKeyGrant(GetApiKeyGrantRequest) returns (GetApiKeyGrantResponse);
+}
+
+message HealthzRequest {}
+
+message HealthzResponse {
+  string status = 1;
+  string service = 2;
+  string feature_id = 3;
+  string frozen_version = 4;
+  string contract_schema = 5;
+  string contract_fingerprint = 6;
+  string timestamp = 7;
+}
+
+message IssueApiKeyGrantRequest {
+  string tenant_id = 1;
+  repeated string tenant_scopes = 2;
+  string idempotency_key = 3;
+  string client_name = 4;
+  repeated string scopes = 5;
+  int32 ttl_seconds = 6;
+  repeated string target_sdks = 7;
+}
+
+message ApiKeyGrant {
+  string id = 1;
+  string tenant_id = 2;
+  string client_name = 3;
+  string key_prefix = 4;
+  repeated string scopes = 5;
+  string status = 6;
+  string frozen_version = 7;
+  string contract_fingerprint = 8;
+  string audit_checksum = 9;
+  string previous_checksum = 10;
+  string expires_at = 11;
+}
+
+message IssueApiKeyGrantResponse {
+  bool idempotent_replay = 1;
+  ApiKeyGrant grant = 2;
+  string plain_api_key = 3;
+  double auth_validation_ms = 4;
+  bool sla_met = 5;
+  string cloudevent_json = 6;
+}
+
+message GetApiKeyGrantRequest {
+  string tenant_id = 1;
+  repeated string tenant_scopes = 2;
+  string grant_id = 3;
+}
+
+message GetApiKeyGrantResponse {
+  ApiKeyGrant grant = 1;
+}

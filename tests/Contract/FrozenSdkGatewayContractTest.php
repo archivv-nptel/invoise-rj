@@ -65,4 +65,24 @@ final class FrozenSdkGatewayContractTest extends TestCase
             self::assertArrayHasKey($field, $envelope);
         }
     }
+
+    public function test_proto3_frozen_gateway_and_typed_typescript_sdk_exist(): void
+    {
+        $root = dirname(__DIR__, 2);
+
+        $protoPath = $root . '/openapi/proto/r20_f16_frozen_v1_gateway.proto';
+        self::assertFileExists($protoPath);
+        $proto = (string) file_get_contents($protoPath);
+        self::assertStringContainsString('syntax = "proto3";', $proto);
+        self::assertStringContainsString('package invoise_rj.sdk.v1;', $proto);
+        self::assertStringContainsString('service FrozenGatewayService', $proto);
+        self::assertStringContainsString('rpc IssueApiKeyGrant', $proto);
+
+        $tsPath = $root . '/sdk/v1/client/invoise_rj_v1_client.ts';
+        self::assertFileExists($tsPath);
+        $ts = (string) file_get_contents($tsPath);
+        self::assertStringContainsString('class InvoiseRjV1Client', $ts);
+        self::assertStringContainsString('/api/v2/invoise_rj/frozen-v1-0-openapi-grpc-typed-client-sdks', $ts);
+        self::assertStringContainsString('internal.core.v1', $ts);
+    }
 }
