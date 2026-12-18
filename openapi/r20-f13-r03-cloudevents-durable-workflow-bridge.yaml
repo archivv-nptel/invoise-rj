@@ -1,0 +1,285 @@
+openapi: 3.0.3
+info:
+  title: R03 CloudEvents & Durable Workflow Bridge (R20-F13)
+  version: 1.0.0
+  description: >-
+    Transactional outbox poller and CloudEvents 1.0 HMAC-SHA256 durable workflow bridge
+    for Invoise RJ / n8n integration under contract OWN-05 (contracts.workflow.cloudevents.v1).
+  x-feature-id: R20-F13
+  x-contract-id: OWN-05
+  x-contract-schema: contracts.workflow.cloudevents.v1
+servers:
+  - url: /api/v2/invoise_rj/r03-cloudevents-durable-workflow-bridge
+    description: Invoise RJ R20-F13 CloudEvents Durable Workflow Bridge API
+paths:
+  /healthz:
+    get:
+      operationId: r20F13Healthz
+      summary: Bridge liveness and circuit-breaker health check
+      responses:
+        '200':
+          description: Service health status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service, feature_id, contract, adapter, sla, timestamp]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok, degraded]
+                  service:
+                    type: string
+                  feature_id:
+                    type: string
+                    example: R20-F13
+                  contract:
+                    type: object
+                  adapter:
+                    type: object
+                  sla:
+                    type: object
+                  timestamp:
+                    type: string
+                    format: date-time
+  /events:
+    post:
+      operationId: r20F13EnqueueEvent
+      summary: Enqueue a signed CloudEvents 1.0 workflow event into the transactional outbox (<50ms SLA)
+      parameters:
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XTenantScopes'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnqueueEventRequest'
+      responses:
+        '201':
+          description: Event durably enqueued in outbox
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnqueueEventResponse'
+        '200':
+          description: Idempotent replay of an already-enqueued event
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnqueueEventResponse'
+        '401':
+          description: Missing tenant header
+        '403':
+          description: Invalid tenant, insufficient scope, or SSRF/security violation
+        '409':
+          description: Idempotency key reused with conflicting payload
+        '422':
+          description: Validation error
+  /outbox/poll:
+    post:
+      operationId: r20F13PollOutbox
+      summary: Poll transactional outbox batch with exponential retry, DLQ, and <500ms degraded fallback
+      parameters:
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XTenantScopes'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PollOutboxRequest'
+      responses:
+        '200':
+          description: Outbox batch processed or deterministic degraded fallback returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PollOutboxResponse'
+        '401':
+          description: Missing tenant header
+        '403':
+          description: Invalid tenant or insufficient scope
+        '422':
+          description: Validation error
+  /{id}:
+    get:
+      operationId: r20F13GetEventById
+      summary: Retrieve an outbox event by ID with strict tenant ownership enforcement
+      parameters:
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XTenantScopes'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Outbox event details with CloudEvents 1.0 envelope and SHA-256 audit checksum
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [http_status, event]
+                properties:
+                  http_status:
+                    type: integer
+                  event:
+                    $ref: '#/components/schemas/OutboxEvent'
+        '401':
+          description: Missing tenant header
+        '403':
+          description: Cross-tenant IDOR denied or insufficient scope
+        '404':
+          description: Outbox event not found
+components:
+  parameters:
+    XTenantId:
+      name: X-Tenant-Id
+      in: header
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$'
+    XTenantScopes:
+      name: X-Tenant-Scopes
+      in: header
+      required: true
+      description: Comma- or space-separated scopes (r20:f13:read, r20:f13:execute)
+      schema:
+        type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-zA-Z0-9][a-zA-Z0-9._:-]{3,127}$'
+  schemas:
+    EnqueueEventRequest:
+      type: object
+      required: [workflow_key, subject, data]
+      properties:
+        workflow_key:
+          type: string
+          minLength: 2
+          maxLength: 128
+          example: invoice.paid.sync
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: invoice/inv_1001
+        data:
+          type: object
+          additionalProperties: true
+        target_url:
+          type: string
+          format: uri
+          nullable: true
+          example: https://workflows.meridian.example/n8n/hook
+        max_attempts:
+          type: integer
+          minimum: 1
+          maximum: 10
+          default: 5
+    EnqueueEventResponse:
+      type: object
+      required: [http_status, replayed, enqueue_latency_ms, sla_met, event]
+      properties:
+        http_status:
+          type: integer
+          enum: [200, 201]
+        replayed:
+          type: boolean
+        enqueue_latency_ms:
+          type: number
+        sla_met:
+          type: boolean
+        event:
+          $ref: '#/components/schemas/OutboxEvent'
+    PollOutboxRequest:
+      type: object
+      properties:
+        batch_size:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+        simulate_failure:
+          type: boolean
+          default: false
+        force_degraded:
+          type: boolean
+          default: false
+    PollOutboxResponse:
+      type: object
+      required: [http_status, degraded, tenant_id, contract_id, circuit_state, summary, latency_ms, events]
+      properties:
+        http_status:
+          type: integer
+          example: 200
+        degraded:
+          type: boolean
+        fallback_mode:
+          type: string
+          nullable: true
+        tenant_id:
+          type: string
+        contract_id:
+          type: string
+          example: OWN-05
+        circuit_state:
+          type: string
+          enum: [closed, open, half_open]
+        latency_ms:
+          type: number
+        summary:
+          type: object
+          required: [processed, delivered, retried, dlq, deduplicated, skipped]
+          properties:
+            processed:
+              type: integer
+            delivered:
+              type: integer
+            retried:
+              type: integer
+            dlq:
+              type: integer
+            deduplicated:
+              type: integer
+            skipped:
+              type: integer
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutboxEvent'
+    OutboxEvent:
+      type: object
+      required: [id, tenant_id, idempotency_key, status, workflow_key, subject, audit_checksum, signature_valid, cloudevent, delivery]
+      properties:
+        id:
+          type: string
+        tenant_id:
+          type: string
+        idempotency_key:
+          type: string
+        status:
+          type: string
+          enum: [pending, delivered, retrying, dlq, degraded]
+        workflow_key:
+          type: string
+        subject:
+          type: string
+        audit_checksum:
+          type: string
+          minLength: 64
+          maxLength: 64
+        signature_valid:
+          type: boolean
+        cloudevent:
+          type: object
+        delivery:
+          type: object

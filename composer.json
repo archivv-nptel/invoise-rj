@@ -142,12 +142,16 @@
         "psr-4": {
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
-            "Database\\Seeders\\": "database/seeders/"
+            "Database\\Seeders\\": "database/seeders/",
+            "Integrations\\N8n\\": "integrations/n8n/src/"
         },
         "files": [
             "app/Helpers/TranslationHelper.php",
             "app/Helpers/Generic.php",
-            "app/Helpers/ClientPortal.php"
+            "app/Helpers/ClientPortal.php",
+            "integrations/n8n/r03_cloudevents_durable_workflow_bridge_schema.php",
+            "integrations/n8n/r03_cloudevents_durable_workflow_bridge_adapter.php",
+            "integrations/n8n/r03_cloudevents_durable_workflow_bridge_service.php"
         ],
         "classmap": []
     },
