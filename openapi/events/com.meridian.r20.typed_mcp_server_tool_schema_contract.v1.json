@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meridian.invoise-rj.local/schemas/events/com.meridian.r20.typed_mcp_server_tool_schema_contract.v1.json",
+  "title": "com.meridian.r20.typed_mcp_server_tool_schema_contract.v1",
+  "description": "CloudEvents 1.0 envelope for R20-F12 Typed MCP Server & Tool-Schema Contract (OWN-20 / contracts.mcp.gateway.v1).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "datacontenttype",
+    "subject",
+    "time",
+    "tenantid",
+    "contractid",
+    "contractversion",
+    "auditchecksum",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "source": {
+      "type": "string",
+      "const": "/invoise-rj/r20-f12"
+    },
+    "type": {
+      "type": "string",
+      "const": "com.meridian.r20.typed_mcp_server_tool_schema_contract.v1"
+    },
+    "datacontenttype": {
+      "type": "string",
+      "const": "application/json"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^tenant/[a-zA-Z0-9._-]+/invocation/[a-zA-Z0-9_-]+$"
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "tenantid": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 64
+    },
+    "contractid": {
+      "type": "string",
+      "const": "OWN-20"
+    },
+    "contractversion": {
+      "type": "string",
+      "const": "contracts.mcp.gateway.v1"
+    },
+    "auditchecksum": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "invocation_id",
+        "tenant_id",
+        "status",
+        "contract_id",
+        "tool_name"
+      ],
+      "properties": {
+        "invocation_id": {
+          "type": "string"
+        },
+        "tenant_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "PENDING_APPROVAL",
+            "APPROVED",
+            "REJECTED",
+            "EXECUTED",
+            "DEGRADED_FALLBACK"
+          ]
+        },
+        "contract_id": {
+          "type": "string",
+          "const": "OWN-20"
+        },
+        "tool_name": {
+          "type": "string"
+        },
+        "risk_level": {
+          "type": "string",
+          "enum": ["LOW", "HIGH"]
+        },
+        "requires_hitl": {
+          "type": "boolean"
+        },
+        "degraded": {
+          "type": "boolean"
+        },
+        "policy_proxy_overhead_ms": {
+          "type": "number"
+        },
+        "decision": {
+          "type": "string",
+          "enum": ["approve", "reject"]
+        },
+        "approver_id": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

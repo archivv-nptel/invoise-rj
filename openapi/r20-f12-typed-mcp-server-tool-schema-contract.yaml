@@ -1,0 +1,332 @@
+openapi: 3.1.0
+info:
+  title: Invoise RJ — Typed MCP Server & Tool-Schema Contract (R20-F12)
+  version: 1.0.0
+  description: >
+    Contract OWN-20 (contracts.mcp.gateway.v1) for strict JSON-Schema typed MCP tool invocation,
+    R22 capability token verification, human-in-the-loop (HITL) approval workflows,
+    SES-1 RBAC and cross-tenant isolation, SES-2 deterministic degraded fallback (<500ms),
+    and SES-3 SHA-256 audit checksum chain with CloudEvents 1.0 telemetry.
+  x-contract-id: OWN-20
+  x-contract-name: contracts.mcp.gateway.v1
+  x-feature-code: R20-F12
+  x-cloudevent-type: com.meridian.r20.typed_mcp_server_tool_schema_contract.v1
+  x-cloudevent-source: /invoise-rj/r20-f12
+servers:
+  - url: /api/v2/invoise_rj/typed-mcp-server-tool-schema-contract
+paths:
+  /healthz:
+    get:
+      operationId: r20F12Healthz
+      summary: Health and SLA contract status
+      responses:
+        '200':
+          description: Service healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /invoke:
+    post:
+      operationId: r20F12InvokeTool
+      summary: Invoke a typed MCP tool with strict JSON-Schema validation and HITL gating
+      parameters:
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XTenantScopes'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/McpToolInvokeRequest'
+      responses:
+        '201':
+          description: New tool invocation created (EXECUTED, PENDING_APPROVAL, or DEGRADED_FALLBACK)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpToolInvocationResponse'
+        '200':
+          description: Idempotent replay of an existing invocation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpToolInvocationResponse'
+        '400':
+          description: Missing or invalid tenant or idempotency header
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden RBAC scope or R22 capability token failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Idempotency-Key conflict with a different payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Strict tool JSON-Schema validation failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /{id}/approve:
+    post:
+      operationId: r20F12ApproveInvocation
+      summary: Approve or reject a PENDING_APPROVAL high-risk MCP tool invocation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XTenantScopes'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/McpToolApprovalRequest'
+      responses:
+        '200':
+          description: Approval decision applied and invocation transitioned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpToolInvocationResponse'
+        '403':
+          description: Missing r20:f12:approve scope or cross-tenant IDOR denial
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Invocation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Invalid HITL state transition
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /{id}:
+    get:
+      operationId: r20F12GetInvocation
+      summary: Retrieve an MCP tool invocation by ID for the owning tenant
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XTenantScopes'
+      responses:
+        '200':
+          description: Invocation record with SHA-256 audit checksum and CloudEvents 1.0 envelope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpToolInvocationResponse'
+        '403':
+          description: Missing r20:f12:read scope or cross-tenant IDOR denial
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Invocation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  parameters:
+    XTenantId:
+      name: X-Tenant-Id
+      in: header
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$'
+    XTenantScopes:
+      name: X-Tenant-Scopes
+      in: header
+      required: true
+      description: Comma- or space-separated RBAC scopes (r20:f12:read, r20:f12:execute, r20:f12:approve)
+      schema:
+        type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status, feature, contract, contract_version, sla, registered_tools, adapter, timestamp]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        feature:
+          type: string
+          const: R20-F12
+        contract:
+          type: string
+          const: OWN-20
+        contract_version:
+          type: string
+          const: contracts.mcp.gateway.v1
+        sla:
+          type: object
+          properties:
+            policy_proxy_overhead_ms:
+              type: number
+            degraded_fallback_ms:
+              type: number
+        registered_tools:
+          type: array
+          items:
+            type: string
+        adapter:
+          type: object
+        timestamp:
+          type: string
+          format: date-time
+    McpToolInvokeRequest:
+      type: object
+      required: [tool_name, arguments]
+      additionalProperties: false
+      properties:
+        tool_name:
+          type: string
+          maxLength: 128
+        arguments:
+          type: object
+          additionalProperties: true
+        capability_token:
+          type: string
+          nullable: true
+        tool_schema:
+          type: object
+          nullable: true
+        simulate_degraded:
+          type: boolean
+          default: false
+        correlation_id:
+          type: string
+          nullable: true
+          maxLength: 128
+    McpToolApprovalRequest:
+      type: object
+      required: [decision, approver_id]
+      additionalProperties: false
+      properties:
+        decision:
+          type: string
+          enum: [approve, reject]
+        approver_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        reason:
+          type: string
+          nullable: true
+          maxLength: 512
+    McpToolInvocationResponse:
+      type: object
+      required:
+        - id
+        - tenant_id
+        - idempotency_key
+        - status
+        - replayed
+        - contract
+        - contract_version
+        - tool_name
+        - policy_proxy_overhead_ms
+        - audit_checksum
+        - cloudevent
+      properties:
+        id:
+          type: string
+        tenant_id:
+          type: string
+        idempotency_key:
+          type: string
+        status:
+          type: string
+          enum: [PENDING_APPROVAL, APPROVED, REJECTED, EXECUTED, DEGRADED_FALLBACK]
+        replayed:
+          type: boolean
+        contract:
+          type: string
+          const: OWN-20
+        contract_version:
+          type: string
+          const: contracts.mcp.gateway.v1
+        tool_name:
+          type: string
+        risk_level:
+          type: string
+          enum: [LOW, HIGH]
+        requires_hitl:
+          type: boolean
+        degraded:
+          type: boolean
+        policy_proxy_overhead_ms:
+          type: number
+        degraded_fallback_ms:
+          type: number
+          nullable: true
+        execution_result:
+          type: object
+          nullable: true
+        approval:
+          type: object
+          nullable: true
+        history:
+          type: array
+          items:
+            type: object
+        audit_checksum:
+          type: string
+          minLength: 64
+          maxLength: 64
+        cloudevent:
+          type: object
+    ErrorResponse:
+      type: object
+      required: [error, contract, contract_version]
+      properties:
+        error:
+          type: object
+          required: [code, message, details]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+        contract:
+          type: string
+          const: OWN-20
+        contract_version:
+          type: string
+          const: contracts.mcp.gateway.v1
