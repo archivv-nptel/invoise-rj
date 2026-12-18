@@ -142,12 +142,16 @@
         "psr-4": {
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
-            "Database\\Seeders\\": "database/seeders/"
+            "Database\\Seeders\\": "database/seeders/",
+            "Api\\Mcp\\": "api/mcp/src/"
         },
         "files": [
             "app/Helpers/TranslationHelper.php",
             "app/Helpers/Generic.php",
-            "app/Helpers/ClientPortal.php"
+            "app/Helpers/ClientPortal.php",
+            "api/mcp/typed_mcp_server_tool_schema_contract_schema.php",
+            "api/mcp/typed_mcp_server_tool_schema_contract_adapter.php",
+            "api/mcp/typed_mcp_server_tool_schema_contract_service.php"
         ],
         "classmap": []
     },
