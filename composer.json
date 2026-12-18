@@ -142,12 +142,16 @@
         "psr-4": {
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
-            "Database\\Seeders\\": "database/seeders/"
+            "Database\\Seeders\\": "database/seeders/",
+            "Auth\\Rebac\\": "auth/rebac/src/"
         },
         "files": [
             "app/Helpers/TranslationHelper.php",
             "app/Helpers/Generic.php",
-            "app/Helpers/ClientPortal.php"
+            "app/Helpers/ClientPortal.php",
+            "auth/rebac/r22_authzed_rebac_tenant_isolation_schema.php",
+            "auth/rebac/r22_authzed_rebac_tenant_isolation_adapter.php",
+            "auth/rebac/r22_authzed_rebac_tenant_isolation_service.php"
         ],
         "classmap": []
     },

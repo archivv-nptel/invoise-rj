@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meridian.example/schemas/events/com.meridian.r20.r22_authzed_rebac_tenant_isolation.v1.json",
+  "title": "R22 Authzed ReBAC & Tenant Isolation CloudEvent v1",
+  "description": "CloudEvents 1.0 schema for OWN-19 (contracts.auth.rebac.grpc.v1) audit and outbox replay events.",
+  "type": "object",
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "datacontenttype",
+    "time",
+    "subject",
+    "tenantid",
+    "contract",
+    "contractpackage",
+    "status",
+    "auditchecksum",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 4
+    },
+    "source": {
+      "type": "string",
+      "const": "/invoise-rj/r20-f09"
+    },
+    "type": {
+      "type": "string",
+      "const": "com.meridian.r20.r22_authzed_rebac_tenant_isolation.v1"
+    },
+    "datacontenttype": {
+      "type": "string",
+      "const": "application/json"
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^tenant:[a-zA-Z0-9._-]+/incident:[a-zA-Z0-9._-]+$"
+    },
+    "tenantid": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$"
+    },
+    "contract": {
+      "type": "string",
+      "const": "OWN-19"
+    },
+    "contractpackage": {
+      "type": "string",
+      "const": "contracts.auth.rebac.grpc.v1"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "RECEIVED",
+        "EVALUATED",
+        "REPLAYED",
+        "DEGRADED_FALLBACK",
+        "DENIED"
+      ]
+    },
+    "auditchecksum": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "incident_id",
+        "tenant_id",
+        "idempotency_key",
+        "decision",
+        "degraded",
+        "backend",
+        "latency_ms"
+      ],
+      "properties": {
+        "incident_id": {
+          "type": "string"
+        },
+        "tenant_id": {
+          "type": "string"
+        },
+        "idempotency_key": {
+          "type": "string"
+        },
+        "decision": {
+          "type": "object"
+        },
+        "degraded": {
+          "type": "boolean"
+        },
+        "backend": {
+          "type": "string"
+        },
+        "fallback_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "latency_ms": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}
