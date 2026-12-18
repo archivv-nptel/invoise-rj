@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meridian.example.com/schemas/com.meridian.r20.r07_telemetry_error_usage_metering_hook.v1.json",
+  "title": "R07 Telemetry, Error & Usage Metering Hook CloudEvent (OWN-14)",
+  "description": "CloudEvents 1.0 schema for R20-F11 telemetry SLO window ingestion, adaptive trace sampling, usage metering, and SHA-256 audit chain emission.",
+  "type": "object",
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "datacontenttype",
+    "subject",
+    "time",
+    "contractid",
+    "contractschema",
+    "tenantid",
+    "auditchecksum",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "const": "/invoise-rj/r20-f11"
+    },
+    "type": {
+      "type": "string",
+      "const": "com.meridian.r20.r07_telemetry_error_usage_metering_hook.v1"
+    },
+    "datacontenttype": {
+      "type": "string",
+      "const": "application/json"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^tenant/[a-zA-Z0-9][a-zA-Z0-9._:-]{1,63}/window/[A-Za-z0-9._:-]+$"
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "contractid": {
+      "type": "string",
+      "const": "OWN-14"
+    },
+    "contractschema": {
+      "type": "string",
+      "const": "contracts.telemetry.otel.v1"
+    },
+    "tenantid": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{1,63}$"
+    },
+    "auditchecksum": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "contract_id",
+        "contract_schema",
+        "service_name",
+        "environment",
+        "degraded",
+        "sampling",
+        "slo_window",
+        "delivery"
+      ],
+      "properties": {
+        "contract_id": {
+          "type": "string",
+          "const": "OWN-14"
+        },
+        "contract_schema": {
+          "type": "string",
+          "const": "contracts.telemetry.otel.v1"
+        },
+        "service_name": {
+          "type": "string"
+        },
+        "environment": {
+          "type": "string"
+        },
+        "degraded": {
+          "type": "boolean"
+        },
+        "fallback_reason": {
+          "type": ["string", "null"]
+        },
+        "sampling": {
+          "type": "object",
+          "required": [
+            "sampled_spans",
+            "total_spans",
+            "retained_count",
+            "dropped_count",
+            "error_retention_rate",
+            "anomaly_retention_rate"
+          ]
+        },
+        "slo_window": {
+          "type": "object",
+          "required": [
+            "window_seconds",
+            "slo",
+            "usage_metering",
+            "instrumentation_sla"
+          ]
+        },
+        "delivery": {
+          "type": "object",
+          "required": ["delivered", "mode"]
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -142,12 +142,16 @@
         "psr-4": {
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
-            "Database\\Seeders\\": "database/seeders/"
+            "Database\\Seeders\\": "database/seeders/",
+            "Telemetry\\Otel\\": "telemetry/otel/src/"
         },
         "files": [
             "app/Helpers/TranslationHelper.php",
             "app/Helpers/Generic.php",
-            "app/Helpers/ClientPortal.php"
+            "app/Helpers/ClientPortal.php",
+            "telemetry/otel/r07_telemetry_error_usage_metering_hook_schema.php",
+            "telemetry/otel/r07_telemetry_error_usage_metering_hook_adapter.php",
+            "telemetry/otel/r07_telemetry_error_usage_metering_hook_service.php"
         ],
         "classmap": []
     },
