@@ -63,13 +63,15 @@ jobs:
           git ls-files -z -- '*.php' ':!:public/**' | xargs -0 -n1 -P4 php -l >/dev/null
           echo "All tracked PHP files passed syntax lint."
 
-      - name: PHPStan Level 5 (core/ and PR-changed PHP files)
+      - name: PHPStan Level 5 (feature modules and PR-changed PHP files)
         run: |
           set -euo pipefail
           TARGETS=()
-          if [ -d core ]; then
-            TARGETS+=("core")
-          fi
+          for dir in core auth ai telemetry api integrations search tests/ci-suite sdk db; do
+            if [ -d "$dir" ] && [ -n "$(find "$dir" -name '*.php' -print -quit)" ]; then
+              TARGETS+=("$dir")
+            fi
+          done
           if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && git rev-parse --verify origin/main >/dev/null 2>&1; then
             while IFS= read -r f; do
               if [ -f "$f" ]; then
@@ -78,7 +80,7 @@ jobs:
             done < <(git diff --name-only --diff-filter=AM origin/main...HEAD -- 'app/**/*.php' 'config/*.php' 'routes/*.php' 'database/migrations/*.php')
           fi
           if [ "${#TARGETS[@]}" -eq 0 ]; then
-            echo "No core/ or PR-changed PHP targets for PHPStan; skipping."
+            echo "No feature module or PR-changed PHP targets for PHPStan; skipping."
             exit 0
           fi
           echo "Running PHPStan Level 5 on: ${TARGETS[*]}"
@@ -131,12 +133,20 @@ jobs:
             tests/Unit/EpcQrGeneratorTest.php \
             tests/Unit/JsonDesignDetectionTest.php
 
-      - name: Run all Core feature unit & adapter tests
+      - name: Run all feature module unit & adapter tests
         run: |
-          if [ -d tests/Unit/Core ] && [ -n "$(find tests/Unit/Core -name '*Test.php' -print -quit)" ]; then
-            vendor/bin/phpunit --testdox --log-junit tests/_output/junit-core-unit.xml tests/Unit/Core
+          set -euo pipefail
+          UNIT_DIRS=()
+          for dir in tests/Unit/Core tests/Unit/Auth tests/Unit/Ai tests/Unit/Telemetry tests/Unit/Api tests/Unit/Integrations tests/Unit/Search tests/Unit/CiSuite tests/Unit/Sdk tests/Unit/Db; do
+            if [ -d "$dir" ] && [ -n "$(find "$dir" -name '*Test.php' -print -quit)" ]; then
+              UNIT_DIRS+=("$dir")
+            fi
+          done
+          if [ "${#UNIT_DIRS[@]}" -gt 0 ]; then
+            echo "Running feature unit suites: ${UNIT_DIRS[*]}"
+            vendor/bin/phpunit --testdox --log-junit tests/_output/junit-feature-unit.xml "${UNIT_DIRS[@]}"
           else
-            echo "No tests/Unit/Core suites present on this branch yet."
+            echo "No feature module unit test suites present on this branch yet."
           fi
 
       - name: Run all Contract tests (OpenAPI, CloudEvents, Proto/GraphQL, SDK)
@@ -205,14 +215,14 @@ jobs:
           composer install --no-interaction --prefer-dist
           php artisan key:generate
 
-      - name: Discover and run all Core-Unique Feature, Security & Resilience suites
+      - name: Discover and run all Feature, Security & Resilience suites
         run: |
           set -euo pipefail
           mkdir -p tests/_output
           mapfile -t FEATURE_TESTS < <(
             {
               if [ -d tests/Feature ]; then
-                grep -rlE 'invoise_rj_core_|/api/v2/invoise_rj/|Core\\' tests/Feature --include='*Test.php' 2>/dev/null || true
+                grep -rlE 'invoise_rj_|/api/v[12]/invoise_rj/|(Core|Auth|Ai|Telemetry|Api|Integrations|Search|CiSuite|Sdk|Db)\\' tests/Feature --include='*Test.php' 2>/dev/null || true
               fi
               if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && git rev-parse --verify origin/main >/dev/null 2>&1; then
                 git diff --name-only --diff-filter=AM origin/main...HEAD -- 'tests/Feature/**/*Test.php' 'tests/Feature/*Test.php' 2>/dev/null || true
@@ -223,7 +233,7 @@ jobs:
           )
 
           if [ "${#FEATURE_TESTS[@]}" -eq 0 ]; then
-            echo "No Core-Unique feature/security/resilience test suites present on this branch yet."
+            echo "No feature/security/resilience test suites present on this branch yet."
             exit 0
           fi
 
@@ -349,8 +359,16 @@ jobs:
 
       - name: Validate OpenAPI YAML, CloudEvents JSON, Proto3 & GraphQL contracts
         run: |
-          python3 - << 'PY'
-          import glob, json, pathlib, sys
+          set -euo pipefail
+          PY_BIN="python3"
+          if ! "$PY_BIN" -c "import yaml" >/dev/null 2>&1; then
+            VENV_DIR="${RUNNER_TEMP:-/var/tmp}/yaml-venv"
+            python3 -m venv "$VENV_DIR"
+            "$VENV_DIR/bin/pip" install -q pyyaml
+            PY_BIN="$VENV_DIR/bin/python"
+          fi
+          "$PY_BIN" - << 'PY'
+          import glob, json, pathlib, yaml
 
           # 1. Validate CloudEvents JSON schemas
           json_files = sorted(glob.glob("openapi/events/*.json"))
@@ -359,20 +377,20 @@ jobs:
               assert isinstance(data, dict), f"{jf} must be a JSON object"
               print(f"OK JSON schema: {jf}")
 
-          # 2. Validate OpenAPI YAML specs
+          # 2. Validate standalone OpenAPI YAML specs (R20 feature specs & root openapi.yaml)
+          #    Upstream Invoice Ninja fragment files (openapi/components.yaml, info.yaml, paths.yaml)
+          #    are partial fragments without top-level 'openapi'/'paths' keys and are validated as valid YAML dicts.
           yaml_files = sorted(glob.glob("openapi/*.yaml") + glob.glob("openapi/*.yml"))
-          if yaml_files:
-              try:
-                  import yaml
-              except ImportError:
-                  print("PyYAML not preinstalled; installing pyyaml...")
-                  import subprocess
-                  subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "pyyaml"])
-                  import yaml
-              for yf in yaml_files:
-                  doc = yaml.safe_load(pathlib.Path(yf).read_text())
-                  assert isinstance(doc, dict) and "openapi" in doc and "paths" in doc, f"Invalid OpenAPI spec: {yf}"
+          for yf in yaml_files:
+              name = pathlib.Path(yf).name
+              doc = yaml.safe_load(pathlib.Path(yf).read_text())
+              assert isinstance(doc, dict), f"Invalid YAML mapping: {yf}"
+              is_full_spec = name.startswith("r20-") or name in ("openapi.yaml", "openapi.yml")
+              if is_full_spec:
+                  assert "openapi" in doc and "paths" in doc, f"Invalid OpenAPI spec: {yf}"
                   print(f"OK OpenAPI {doc['openapi']}: {yf} ({len(doc['paths'])} paths)")
+              else:
+                  print(f"OK OpenAPI fragment: {yf}")
 
           # 3. Validate Proto3 files
           for pf in sorted(glob.glob("openapi/proto/*.proto")):
@@ -390,9 +408,17 @@ jobs:
       - name: Type-check TypeScript SDKs
         run: |
           set -euo pipefail
-          mapfile -t TS_FILES < <(find core -name '*.ts' 2>/dev/null | sort || true)
+          TS_DIRS=()
+          for dir in core sdk auth ai telemetry api integrations search db tests/ci-suite; do
+            [ -d "$dir" ] && TS_DIRS+=("$dir")
+          done
+          if [ "${#TS_DIRS[@]}" -eq 0 ]; then
+            echo "No feature directories with TypeScript SDKs yet."
+            exit 0
+          fi
+          mapfile -t TS_FILES < <(find "${TS_DIRS[@]}" -name '*.ts' -not -path '*/node_modules/*' 2>/dev/null | sort || true)
           if [ "${#TS_FILES[@]}" -eq 0 ]; then
-            echo "No TypeScript SDK files under core/ yet."
+            echo "No TypeScript SDK files found."
             exit 0
           fi
           echo "Type-checking ${#TS_FILES[@]} TypeScript SDK file(s)..."
@@ -402,12 +428,16 @@ jobs:
       - name: Security & secret hygiene scan
         run: |
           set -euo pipefail
-          if git grep -IlE '(gh[p]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA|EC|OPENSSH) PRIVATE KEY-----)' -- ':!.github/workflows/phpunit.yml'; then
+          if git grep -IlE '(gh[p]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA|EC|OPENSSH) PRIVATE KEY-----)' -- ':!.github/workflows/phpunit.yml' ':!public/build/**' ':!public/vendor/**'; then
             echo "ERROR: Potential secret or private key detected in tracked files!"
             exit 1
           fi
-          if [ -d core ] && git grep -nE '\b(dd|var_dump)\s*\(' -- core/; then
-            echo "ERROR: Debug call (dd/var_dump) found inside core/!"
+          DEBUG_DIRS=()
+          for dir in core auth ai telemetry api integrations search sdk db tests/ci-suite; do
+            [ -d "$dir" ] && DEBUG_DIRS+=("$dir")
+          done
+          if [ "${#DEBUG_DIRS[@]}" -gt 0 ] && git grep -nE '\b(dd|var_dump)\s*\(' -- "${DEBUG_DIRS[@]}"; then
+            echo "ERROR: Debug call (dd/var_dump) found inside feature modules!"
             exit 1
           fi
           echo "Security & hygiene checks passed."
@@ -539,7 +569,7 @@ jobs:
           ci-timings-
 
     - name: Cache Snappdf Chromium
-      uses: actions/cache@v6
+      uses: actions/cache/restore@v6
       with:
         path: vendor/beganovich/snappdf/versions
         key: snappdf-chromium-v1-${{ runner.os }}
