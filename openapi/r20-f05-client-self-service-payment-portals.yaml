@@ -1,0 +1,586 @@
+openapi: 3.0.3
+info:
+  title: Invoise RJ - Client Self-Service Payment Portals API (R20-F05)
+  version: 1.0.0
+  description: >-
+    Canonical OpenAPI 3.0.3 contract for Feature R20-F05 (Client Self-Service Payment Portals).
+    Provides idempotent portal execution, tenant-scoped state inspection, optimistic-lock lifecycle
+    transitions, Server-Sent Events (SSE) CloudEvents v1.0 streaming, and health checks.
+  contact:
+    name: Meridian Core Client Platform
+servers:
+  - url: /
+    description: Relative API root
+
+tags:
+  - name: Health
+    description: Service liveness and readiness checks
+  - name: ClientPaymentPortals
+    description: Client self-service payment portal lifecycle operations
+
+paths:
+  /api/v2/invoise_rj/client-self-service-payment-portals/healthz:
+    get:
+      tags:
+        - Health
+      summary: Health check for Client Self-Service Payment Portals (R20-F05)
+      operationId: getClientPaymentPortalsHealthz
+      parameters:
+        - $ref: '#/components/parameters/XCorrelationIdOptional'
+      responses:
+        '200':
+          description: Service is healthy and ready to serve portal requests.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthzResponse'
+
+  /api/v2/invoise_rj/client-self-service-payment-portals:
+    post:
+      tags:
+        - ClientPaymentPortals
+      summary: Execute or replay a client self-service payment portal session
+      operationId: executeClientPaymentPortal
+      parameters:
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XActorRoleWrite'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/XZedTokenOptional'
+        - $ref: '#/components/parameters/XCorrelationIdOptional'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortalExecuteRequest'
+      responses:
+        '201':
+          description: Portal execution created (including degraded fallback when provider is unavailable).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalExecutionEnvelope'
+        '200':
+          description: Idempotent replay of an existing portal execution for the same tenant and payload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalExecutionEnvelope'
+        '401':
+          description: Missing or invalid authentication/tenant identity headers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Actor role is not authorized to execute write operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Idempotency key conflict with a different payload digest.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Request payload validation failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v2/invoise_rj/client-self-service-payment-portals/{executionId}:
+    get:
+      tags:
+        - ClientPaymentPortals
+      summary: Retrieve a client self-service payment portal execution by ID
+      operationId: showClientPaymentPortal
+      parameters:
+        - $ref: '#/components/parameters/ExecutionId'
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XActorRoleRead'
+        - $ref: '#/components/parameters/XZedTokenOptional'
+        - $ref: '#/components/parameters/XCorrelationIdOptional'
+      responses:
+        '200':
+          description: Portal execution state retrieved successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalExecutionEnvelope'
+        '401':
+          description: Missing or invalid authentication/tenant identity headers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Cross-tenant access denied (IDOR protection) or unauthorized role.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Portal execution not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v2/invoise_rj/client-self-service-payment-portals/{executionId}/transition:
+    post:
+      tags:
+        - ClientPaymentPortals
+      summary: Transition a client self-service payment portal execution to a new status
+      operationId: transitionClientPaymentPortal
+      parameters:
+        - $ref: '#/components/parameters/ExecutionId'
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XActorRoleWrite'
+        - $ref: '#/components/parameters/IdempotencyKeyOptional'
+        - $ref: '#/components/parameters/XZedTokenOptional'
+        - $ref: '#/components/parameters/XCorrelationIdOptional'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortalTransitionRequest'
+      responses:
+        '200':
+          description: Portal execution transitioned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalExecutionEnvelope'
+        '401':
+          description: Missing or invalid authentication/tenant identity headers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Cross-tenant access denied or unauthorized actor role.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Portal execution not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Optimistic concurrency version mismatch or illegal state transition.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Transition payload validation failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v2/invoise_rj/client-self-service-payment-portals/{executionId}/stream:
+    get:
+      tags:
+        - ClientPaymentPortals
+      summary: Stream CloudEvents v1.0 lifecycle updates over Server-Sent Events (SSE)
+      operationId: streamClientPaymentPortal
+      parameters:
+        - $ref: '#/components/parameters/ExecutionId'
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XActorRoleRead'
+        - $ref: '#/components/parameters/XZedTokenOptional'
+        - $ref: '#/components/parameters/XCorrelationIdOptional'
+      responses:
+        '200':
+          description: >-
+            Server-Sent Events stream emitting CloudEvents v1.0 JSON payloads with type
+            `com.meridian.r20.client_self_service_payment_portals.v1`, source
+            `/invoise_rj/core/client/r20-f05`, and schemaversion `internal.core.v1`.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                example: >-
+                  event: com.meridian.r20.client_self_service_payment_portals.v1
+
+                  data: {"specversion":"1.0","id":"evt-001","source":"/invoise_rj/core/client/r20-f05","type":"com.meridian.r20.client_self_service_payment_portals.v1","schemaversion":"internal.core.v1","datacontenttype":"application/json","data":{}}
+        '401':
+          description: Missing or invalid authentication/tenant identity headers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Cross-tenant access denied or unauthorized actor role.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Portal execution not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  parameters:
+    ExecutionId:
+      name: executionId
+      in: path
+      required: true
+      description: Unique portal execution identifier.
+      schema:
+        type: string
+        minLength: 1
+    XTenantId:
+      name: X-Tenant-Id
+      in: header
+      required: true
+      description: Tenant isolation identifier.
+      schema:
+        type: string
+        minLength: 1
+    XActorRoleWrite:
+      name: X-Actor-Role
+      in: header
+      required: true
+      description: Actor role for write operations (`portal_operator`).
+      schema:
+        type: string
+        enum:
+          - portal_operator
+          - viewer
+    XActorRoleRead:
+      name: X-Actor-Role
+      in: header
+      required: true
+      description: Actor role for read operations (`viewer` or `portal_operator`).
+      schema:
+        type: string
+        enum:
+          - viewer
+          - portal_operator
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Client-generated idempotency key for safe retries.
+      schema:
+        type: string
+        minLength: 1
+    IdempotencyKeyOptional:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Optional idempotency key for transition operations.
+      schema:
+        type: string
+        minLength: 1
+    XZedTokenOptional:
+      name: X-Zed-Token
+      in: header
+      required: false
+      description: Optional authorization consistency token (SpiceDB / Zanzibar ZedToken).
+      schema:
+        type: string
+    XCorrelationIdOptional:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      description: Optional distributed tracing correlation identifier.
+      schema:
+        type: string
+
+  schemas:
+    HealthzResponse:
+      type: object
+      additionalProperties: true
+      required:
+        - status
+      properties:
+        schema_version:
+          type: string
+          example: internal.core.v1
+        feature_id:
+          type: string
+          example: R20-F05
+        canonical_owner:
+          type: string
+          example: invoise_rj.core.client
+        status:
+          type: string
+          example: ok
+        healthy:
+          type: boolean
+          example: true
+        timestamp:
+          type: string
+          format: date-time
+
+    PortalExecuteRequest:
+      type: object
+      additionalProperties: true
+      required:
+        - schema_version
+        - portal_session_id
+        - invoice_id
+        - client_id
+        - amount
+        - currency
+        - payment_method
+      properties:
+        schema_version:
+          type: string
+          enum:
+            - internal.core.v1
+          example: internal.core.v1
+        portal_session_id:
+          type: string
+          minLength: 1
+          example: psess_01JFX9A2B3C4D5E6
+        invoice_id:
+          type: string
+          minLength: 1
+          example: inv_2026_00042
+        client_id:
+          type: string
+          minLength: 1
+          example: cli_998877
+        amount:
+          type: number
+          minimum: 0.01
+          example: 249.50
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          example: USD
+        payment_method:
+          type: string
+          minLength: 1
+          example: card
+        rules:
+          nullable: true
+          description: Optional portal policy rules (object map or list of rule descriptors).
+          oneOf:
+            - type: object
+              additionalProperties: true
+            - type: array
+              items: {}
+        digest_sha256:
+          type: string
+          nullable: true
+          description: Optional SHA-256 hex digest of the canonical request payload.
+        ed25519_signature:
+          type: string
+          nullable: true
+          description: Optional Ed25519 detached signature over the canonical payload.
+        ed25519_public_key:
+          type: string
+          nullable: true
+          description: Optional Ed25519 public key used to verify the signature.
+        metadata:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: Optional arbitrary key-value metadata for the portal session.
+
+    PortalTransitionRequest:
+      type: object
+      additionalProperties: true
+      required:
+        - schema_version
+        - target_status
+        - expected_version
+      properties:
+        schema_version:
+          type: string
+          enum:
+            - internal.core.v1
+          example: internal.core.v1
+        target_status:
+          type: string
+          minLength: 1
+          description: Target lifecycle state (e.g., PAYMENT_INITIATED, SETTLED, REVOKED, CANCELLED).
+          example: PAYMENT_INITIATED
+        expected_version:
+          type: integer
+          minimum: 1
+          description: Expected current aggregate version for optimistic locking.
+          example: 1
+        reason:
+          type: string
+          nullable: true
+          description: Optional audit reason for the state transition.
+          example: Client confirmed payment authorization in self-service portal.
+
+    ErrorEnvelope:
+      type: object
+      nullable: true
+      additionalProperties: true
+      properties:
+        code:
+          type: string
+          example: OWN20_PROVIDER_UNAVAILABLE
+        message:
+          type: string
+          example: Upstream payment provider unavailable; degraded fallback activated.
+        retryable:
+          type: boolean
+          example: true
+        details:
+          nullable: true
+          oneOf:
+            - type: object
+              additionalProperties: true
+            - type: array
+              items: {}
+
+    PortalExecutionEnvelope:
+      type: object
+      additionalProperties: true
+      required:
+        - schema_version
+        - feature_id
+        - canonical_owner
+        - execution_id
+        - tenant_id
+        - idempotency_key
+        - status
+        - version
+        - previous_checksum
+        - audit_checksum
+        - correlation_id
+        - zed_token
+        - degraded_fallback_used
+        - replayed
+        - error_envelope
+        - provider_unavailable
+        - data
+      properties:
+        schema_version:
+          type: string
+          example: internal.core.v1
+        feature_id:
+          type: string
+          example: R20-F05
+        canonical_owner:
+          type: string
+          example: invoise_rj.core.client
+        execution_id:
+          type: string
+          example: exec_01JFX9A2B3C4D5E6
+        tenant_id:
+          type: string
+          example: tenant-r20-f05-alpha
+        idempotency_key:
+          type: string
+          nullable: true
+          example: idem-r20-f05-001
+        status:
+          type: string
+          example: PORTAL_ACTIVE
+        version:
+          type: integer
+          minimum: 1
+          example: 1
+        previous_checksum:
+          type: string
+          nullable: true
+          example: null
+        audit_checksum:
+          type: string
+          example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+        correlation_id:
+          type: string
+          nullable: true
+          example: corr-r20-f05-001
+        zed_token:
+          type: string
+          nullable: true
+          example: zed_01JFX9A2B3
+        degraded_fallback_used:
+          type: boolean
+          example: false
+        replayed:
+          type: boolean
+          example: false
+        error_envelope:
+          $ref: '#/components/schemas/ErrorEnvelope'
+        provider_unavailable:
+          type: boolean
+          example: false
+        data:
+          type: object
+          nullable: true
+          additionalProperties: true
+
+    ErrorResponse:
+      type: object
+      additionalProperties: true
+      properties:
+        schema_version:
+          type: string
+          nullable: true
+        feature_id:
+          type: string
+          nullable: true
+        canonical_owner:
+          type: string
+          nullable: true
+        execution_id:
+          type: string
+          nullable: true
+        tenant_id:
+          type: string
+          nullable: true
+        idempotency_key:
+          type: string
+          nullable: true
+        status:
+          type: string
+          nullable: true
+        version:
+          type: integer
+          nullable: true
+        previous_checksum:
+          type: string
+          nullable: true
+        audit_checksum:
+          type: string
+          nullable: true
+        correlation_id:
+          type: string
+          nullable: true
+        zed_token:
+          type: string
+          nullable: true
+        degraded_fallback_used:
+          type: boolean
+          nullable: true
+        replayed:
+          type: boolean
+          nullable: true
+        error_envelope:
+          $ref: '#/components/schemas/ErrorEnvelope'
+        provider_unavailable:
+          type: boolean
+          nullable: true
+        data:
+          type: object
+          nullable: true
+          additionalProperties: true
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties: true
