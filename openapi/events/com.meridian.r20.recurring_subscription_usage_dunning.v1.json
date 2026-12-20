@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meridian.internal/schemas/events/com.meridian.r20.recurring_subscription_usage_dunning.v1.json",
+  "title": "Recurring Subscription & Usage Dunning CloudEvent v1.0",
+  "description": "CloudEvents v1.0 envelope schema for R20-F03 Recurring Subscription & Usage Dunning lifecycle and SSE stream events.",
+  "type": "object",
+  "required": [
+    "specversion",
+    "id",
+    "type",
+    "source",
+    "datacontenttype",
+    "tenantid",
+    "correlationid",
+    "schemaversion",
+    "sequence",
+    "auditchecksum",
+    "degradedfallback",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "type": "string",
+      "const": "1.0",
+      "description": "CloudEvents specification version."
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique event identifier within the event source."
+    },
+    "type": {
+      "type": "string",
+      "const": "com.meridian.r20.recurring_subscription_usage_dunning.v1",
+      "description": "Canonical CloudEvents event type for R20-F03."
+    },
+    "source": {
+      "type": "string",
+      "const": "/invoise_rj/core/recurring/r20-f03",
+      "description": "Event producer context URI."
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Execution identifier or aggregate subject."
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 timestamp when the event was emitted."
+    },
+    "datacontenttype": {
+      "type": "string",
+      "const": "application/json",
+      "description": "MIME media type of the data attribute."
+    },
+    "tenantid": {
+      "type": "string",
+      "minLength": 1,
+      "description": "CloudEvents extension attribute identifying the owning tenant."
+    },
+    "correlationid": {
+      "type": "string",
+      "minLength": 1,
+      "description": "CloudEvents extension attribute carrying the distributed correlation ID."
+    },
+    "schemaversion": {
+      "type": "string",
+      "const": "internal.core.v1",
+      "description": "Schema contract version for the event payload."
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Monotonic sequence or Lamport clock position for ordering and catch-up."
+    },
+    "auditchecksum": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Deterministic SHA-256 audit checksum over the execution state."
+    },
+    "degradedfallback": {
+      "type": "boolean",
+      "description": "Indicates whether degraded fallback mode was activated for this event."
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "feature_id",
+        "canonical_owner",
+        "execution_id",
+        "tenant_id",
+        "status",
+        "audit_checksum",
+        "correlation_id",
+        "degraded_fallback_used"
+      ],
+      "properties": {
+        "feature_id": {
+          "type": "string",
+          "const": "R20-F03",
+          "description": "Canonical feature identifier."
+        },
+        "canonical_owner": {
+          "type": "string",
+          "const": "R20",
+          "description": "Canonical owning repository or domain team."
+        },
+        "execution_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique recurring subscription & usage dunning execution identifier."
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Tenant identifier matching the top-level tenantid extension."
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Current lifecycle status of the execution."
+        },
+        "audit_checksum": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Deterministic audit checksum matching the top-level auditchecksum extension."
+        },
+        "correlation_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Correlation identifier matching the top-level correlationid extension."
+        },
+        "degraded_fallback_used": {
+          "type": "boolean",
+          "description": "True when upstream provider was unavailable and degraded fallback executed."
+        },
+        "lamport_clock": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "provider_unavailable": {
+          "type": ["object", "null"],
+          "properties": {
+            "code": {
+              "type": "string",
+              "const": "OWN20_PROVIDER_UNAVAILABLE"
+            },
+            "message": {
+              "type": ["string", "null"]
+            },
+            "retryable": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": true
+        },
+        "delta": {
+          "type": ["object", "null"],
+          "additionalProperties": true
+        },
+        "metadata": {
+          "type": ["object", "null"],
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}
