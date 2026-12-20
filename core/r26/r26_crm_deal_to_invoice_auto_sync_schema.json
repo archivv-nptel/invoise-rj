@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meridian.internal/schemas/r20/r26_crm_deal_to_invoice_auto_sync.v1.json",
+  "title": "R26 CRM Deal-to-Invoice Auto-Sync Execute Payload",
+  "description": "Canonical execute payload schema for Feature R20-F04 (R26 CRM Deal-to-Invoice Auto-Sync).",
+  "x-schema-version": "internal.core.v1",
+  "x-feature-id": "R20-F04",
+  "x-canonical-owner": "R20",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "internal.core.v1"
+    },
+    "deal_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "crm_deal": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "deal_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "account_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "contact_email": {
+          "type": "string",
+          "format": "email"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Za-z]{3}$"
+        },
+        "discount_pct": {
+          "type": ["number", "string"]
+        },
+        "tax_rate_pct": {
+          "type": ["number", "string"]
+        },
+        "payment_terms_days": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 365
+        },
+        "po_number": {
+          "type": ["string", "null"],
+          "maxLength": 64
+        },
+        "notes": {
+          "type": ["string", "null"]
+        },
+        "raw_text": {
+          "type": ["string", "null"]
+        },
+        "line_items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "sku": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1
+              },
+              "quantity": {
+                "type": ["number", "string"]
+              },
+              "unit_price": {
+                "type": ["number", "string"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "account_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "contact_email": {
+      "type": "string",
+      "format": "email"
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Za-z]{3}$"
+    },
+    "discount_pct": {
+      "type": ["number", "string"]
+    },
+    "tax_rate_pct": {
+      "type": ["number", "string"]
+    },
+    "payment_terms_days": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 365
+    },
+    "po_number": {
+      "type": ["string", "null"],
+      "maxLength": 64
+    },
+    "notes": {
+      "type": ["string", "null"]
+    },
+    "raw_text": {
+      "type": ["string", "null"]
+    },
+    "line_items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "metadata": {
+      "type": ["object", "null"],
+      "additionalProperties": true
+    },
+    "force_fallback": {
+      "type": "boolean"
+    },
+    "webhook_url": {
+      "type": ["string", "null"],
+      "format": "uri"
+    }
+  },
+  "anyOf": [
+    {
+      "required": ["deal_id"]
+    },
+    {
+      "required": ["crm_deal"],
+      "properties": {
+        "crm_deal": {
+          "required": ["deal_id"]
+        }
+      }
+    }
+  ]
+}
