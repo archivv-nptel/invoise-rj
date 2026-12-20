@@ -114,3 +114,11 @@ All PRs should be created against the v5-develop branch.
 
 ## Attribution
 This guide is based on the **contributing.md**. [Make your own](https://contributing.md/)!
+
+## 4-Layer Production Standard & Automated Verification Gate
+
+All feature pull requests must comply with `AGENTS.md` and `docs/engineering/verification.md`:
+- Ship real SQL migrations, Eloquent models, and live database repositories (no volatile in-memory runtime adapters).
+- Route every API endpoint through `InvoiseProdAuthMiddleware` / `InvoiseAuthGuard` (never trusting raw `x-tenant-id`, `x-actor-id`, `x-actor-roles`, or `x-actor-permissions`).
+- Use `Part of #<tracker>` on master tracker issues (never `Closes #` or `Fixes #`).
+- Pass PHP syntax lint, PHPStan Level 5 (0 errors), PHPUnit (0 failures, 0 skips), and `node scripts/ci/verify-pr-evidence.mjs`.

@@ -80,3 +80,6 @@ Route::post('square/oauth/location', [SquareController::class, 'selectLocation']
 Route::redirect('buy_now', 'https://invoiceninja.invoicing.co/client/subscriptions/O5xe7Rwd7r/purchase', 301);
 
 \Illuminate\Support\Facades\Broadcast::routes(['middleware' => ['token_auth']]);
+
+// Dynamic Production Feature Console (auto-discovers config/prod_features/*.php)
+Route::get('production/features', [\App\Http\Controllers\ProdFeatureConsoleController::class, 'index'])->name('production.features.console');

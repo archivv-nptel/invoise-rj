@@ -31,6 +31,12 @@
     <testsuite name="Pdf">
       <directory suffix="Test.php">./tests/Pdf</directory>
     </testsuite>
+    <testsuite name="Security">
+      <directory suffix="Test.php">./tests/Unit/Security</directory>
+    </testsuite>
+    <testsuite name="ProductionBatches">
+      <directory suffix="Test.php">./tests/Production</directory>
+    </testsuite>
   </testsuites>
   <php>
     <env name="APP_ENV" value="testing"/>
