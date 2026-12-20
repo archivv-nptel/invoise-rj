@@ -1,0 +1,7 @@
+# AGENTS.md — Standing Engineering Rules for Humans & AI Agents
+
+1. **Exact 100% 4-Layer Production Standard:** Never ship partial stubs, volatile in-memory runtime adapters, unmounted UI components, or hardcoded signing secrets. Every feature must complete Layer 1 (SQL migration + Eloquent model + live DB repository), Layer 2 (real crypto + concurrency/idempotency + per-tenant resilience), Layer 3 (`InvoiseAuthGuard` + dedicated validated REST route + roadmap slug alias), and Layer 4 (mounted interactive CRUD UI + positive/negative PHPUnit tests).
+2. **Fail-Closed Auth & Tenant Isolation:** Always authenticate through `App\Http\Middleware\InvoiseProdAuthMiddleware` / `App\Security\InvoiseAuthGuard`. Never read or trust raw `x-actor-roles`, `x-actor-permissions`, or unverified `x-tenant-id` / `x-actor-id` headers.
+3. **Real Cryptography Only:** Use `App\Security\InvoiseCrypto` (`hash_hmac('sha256')`, `openssl_encrypt` AES-256-GCM, `hash('sha256')`, `hash_equals`). Never use FNV-1a, MD5, or toy hashes for seals, tokens, or signatures.
+4. **Tracker Safety:** Never write `Closes #1`, `Fixes #1`, `Closes #2`, or `Fixes #2` in commits or PR bodies. Always write `Part of #<tracker> (<FEATURE_IDs>)`.
+5. **Mandatory Verification Before Commit:** All PHP syntax checks, PHPStan Level 5 (0 errors), PHPUnit suites (100% pass, 0 failed, 0 skipped), `node --test scripts/ci/verify-pr-evidence.test.mjs`, and `node scripts/ci/verify-pr-evidence.mjs --test-report <report>` MUST pass before committing.

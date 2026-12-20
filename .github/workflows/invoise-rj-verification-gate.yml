@@ -1,0 +1,109 @@
+name: Invoise RJ Verification Gate
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  policy:
+    name: Invoise RJ Policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@ec9f2d5744a09debf3a187a3f9f6705e4d904140
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '20'
+
+      - name: Run PR Evidence Validator Unit Tests
+        run: node --test scripts/ci/verify-pr-evidence.test.mjs
+
+      - name: Validate Non-Draft PR Body and Diff
+        if: github.event_name == 'pull_request' && github.event.pull_request.draft == false
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          printf '%s' "$PR_BODY" > pr_body.md
+          git diff "${BASE_SHA}...${HEAD_SHA}" > pr.diff
+          node scripts/ci/verify-pr-evidence.mjs --pr-body pr_body.md --diff pr.diff
+
+  verification_gate:
+    name: Invoise RJ Verification Gate
+    needs: [policy]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Fail Closed if Policy Job Did Not Succeed
+        run: |
+          if [ "${{ needs.policy.result }}" != "success" ]; then
+            echo "Policy gate failed (result=${{ needs.policy.result }}). Failing closed."
+            exit 1
+          fi
+
+      - name: Harden Runner
+        uses: step-security/harden-runner@ec9f2d5744a09debf3a187a3f9f6705e4d904140
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@24f95958a5e04d793965f8026341c4a9c367c6a0
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, sqlite3, openssl, mbstring, json
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '20'
+
+      - name: Install Composer Dependencies (Frozen)
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: PHP Syntax Lint
+        run: find app/Security app/Http/Middleware/InvoiseProdAuthMiddleware.php app/Models/InvoiseApiKey.php config/invoise_security.php tests/Unit/Security -name '*.php' -print0 2>/dev/null | xargs -0 -n1 php -l
+
+      - name: Run PHPStan Level 5
+        run: ./vendor/bin/phpstan analyse --memory-limit=2G --no-progress app/Security app/Http/Middleware/InvoiseProdAuthMiddleware.php app/Models/InvoiseApiKey.php
+
+      - name: Run Auth Guard & Production Batch Test Suites with JUnit Report
+        run: ./vendor/bin/phpunit --testsuite Security --log-junit phpunit-gate-report.xml
+
+      - name: Verify Test Report (Fail-Closed)
+        run: node scripts/ci/verify-pr-evidence.mjs --test-report phpunit-gate-report.xml

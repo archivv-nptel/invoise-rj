@@ -1,0 +1,9 @@
+# Protect critical CI, governance, security, and contributor standard paths
+/.github/workflows/ @archivv-nptel
+/scripts/ci/ @archivv-nptel
+/ci/ @archivv-nptel
+/docs/engineering/ @archivv-nptel
+/app/Security/ @archivv-nptel
+/app/Http/Middleware/InvoiseProdAuthMiddleware.php @archivv-nptel
+/AGENTS.md @archivv-nptel
+/CONTRIBUTING.md @archivv-nptel
