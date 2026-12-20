@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.meridian.internal/r20/com.meridian.r20.ts_billing_metering_sidecar_api.v1.json",
+  "title": "Meridian R20 TS Billing & Metering Sidecar CloudEvent v1",
+  "description": "Formal CloudEvents 1.0 JSON Schema for event type com.meridian.r20.ts_billing_metering_sidecar_api.v1 emitted by Feature R20-F01.",
+  "type": "object",
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "type": "string",
+      "const": "1.0",
+      "description": "CloudEvents specification version."
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique identifier for the event within the producer source."
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "description": "URI-reference identifying the R20-F01 sidecar context in which the event occurred."
+    },
+    "type": {
+      "type": "string",
+      "const": "com.meridian.r20.ts_billing_metering_sidecar_api.v1",
+      "description": "Canonical reverse-DNS CloudEvent type for Feature R20-F01."
+    },
+    "subject": {
+      "type": "string",
+      "description": "Optional subject identifying the execution resource."
+    },
+    "datacontenttype": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "const": "application/json",
+      "description": "MIME media type of the data payload."
+    },
+    "dataschema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Optional URI referencing the schema to which data adheres."
+    },
+    "time": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "RFC 3339 timestamp of when the event occurred."
+    },
+    "tenantid": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "CloudEvents extension attribute carrying the tenant identifier."
+    },
+    "correlationid": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "CloudEvents extension attribute carrying the distributed correlation identifier."
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "execution_id",
+        "tenant_id",
+        "status"
+      ],
+      "properties": {
+        "schema_version": {
+          "type": "string",
+          "const": "internal.core.v1"
+        },
+        "execution_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "audit_checksum": {
+          "type": "string",
+          "minLength": 1
+        },
+        "previous_checksum": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "correlation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "zed_token": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "replayed": {
+          "type": "boolean"
+        },
+        "degraded_fallback_used": {
+          "type": "boolean"
+        },
+        "metering_summary": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "error_envelope": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "code",
+            "retryable",
+            "degraded_fallback_used",
+            "correlation_id"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "const": "OWN20_PROVIDER_UNAVAILABLE"
+            },
+            "retryable": {
+              "type": "boolean"
+            },
+            "degraded_fallback_used": {
+              "type": "boolean"
+            },
+            "correlation_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

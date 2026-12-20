@@ -142,6 +142,7 @@
         "psr-4": {
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
+            "Core\\Ts\\": "core/ts/src/",
             "Database\\Seeders\\": "database/seeders/"
         },
         "files": [
@@ -149,7 +150,11 @@
             "app/Helpers/Generic.php",
             "app/Helpers/ClientPortal.php"
         ],
-        "classmap": []
+        "classmap": [
+            "core/ts/ts_billing_metering_sidecar_api_schema.php",
+            "core/ts/ts_billing_metering_sidecar_api_service.php",
+            "core/ts/ts_billing_metering_sidecar_api_adapter.php"
+        ]
     },
     "autoload-dev": {
         "psr-4": {
